@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1 — 2026-12-18
+
+### Fixed
+- **Signing in did nothing on a real install.** The browser stores the session in a cookie named after the public API address (`sb-192-…`). The server looked for one named after the internal Docker address (`sb-kong-…`), found none and sent you back to the login page. All 18 server-side session checks now use the browser's cookie name.
+
 ## 0.2.0 — 2026-12-18
 
 A new look, "terracota y café", and live updates that actually work.

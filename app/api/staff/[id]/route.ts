@@ -1,13 +1,14 @@
 import { cookies } from 'next/headers'
 import { createServerClient } from '@supabase/ssr'
-import { createServiceClient } from '@/lib/supabase/server'
+import { createServiceClient, AUTH_COOKIE } from '@/lib/supabase/server'
 import { NextRequest } from 'next/server'
 
 async function requireAdmin(cookieStore: Awaited<ReturnType<typeof cookies>>) {
   const supabaseAuth = createServerClient(
     process.env.SUPABASE_INTERNAL_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    { cookies: { getAll() { return cookieStore.getAll() }, setAll() {} } }
+    { cookieOptions: AUTH_COOKIE,
+      cookies: { getAll() { return cookieStore.getAll() }, setAll() {} } }
   )
   const { data: { user } } = await supabaseAuth.auth.getUser()
   if (!user) return null

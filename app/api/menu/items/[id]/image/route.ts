@@ -1,6 +1,6 @@
 import { cookies } from 'next/headers'
 import { createServerClient } from '@supabase/ssr'
-import { createServiceClient } from '@/lib/supabase/server'
+import { createServiceClient, AUTH_COOKIE } from '@/lib/supabase/server'
 import { NextRequest } from 'next/server'
 
 const BUCKET = 'menu-images'
@@ -10,7 +10,8 @@ async function getUser() {
   const supabase = createServerClient(
     process.env.SUPABASE_INTERNAL_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    { cookies: { getAll() { return cookieStore.getAll() }, setAll() {} } }
+    { cookieOptions: AUTH_COOKIE,
+      cookies: { getAll() { return cookieStore.getAll() }, setAll() {} } }
   )
   const { data: { user } } = await supabase.auth.getUser()
   return user
