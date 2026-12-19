@@ -29,7 +29,7 @@ export default function DashNav({ restaurantName, perms }: { restaurantName: str
   }
 
   return (
-    <header className="stage sticky top-0 z-30 shadow-lift">
+    <header className="stage sticky top-0 z-30 shadow-lift print:hidden">
       <div className="stage-glow -top-24 right-10 h-48 w-72 bg-brand-500/30" />
       <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 pt-3 pb-2 sm:pb-3">
         <Link href="/dashboard" className="flex min-w-0 items-center gap-2.5">

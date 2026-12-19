@@ -49,7 +49,7 @@ Your own account (the one created during install) is always an admin.
 
 ### Creating a staff user
 
-1. Go to the dashboard and click **👥** in the header
+1. Go to the dashboard and open the **Equipo** tab
 2. Click **+ Añadir usuario**
 3. Fill in:
    - **Nombre** — the person's name (shown on their profile)
@@ -64,7 +64,7 @@ The user can now log in at `http://{your-ip}:3000/dashboard/login`.
 
 ### Changing a user's access
 
-1. Click **👥** in the dashboard header
+1. Open the **Equipo** tab in the dashboard
 2. Find the user and click ✏️
 3. Check or uncheck the role boxes
 4. Click **Guardar**
@@ -73,7 +73,7 @@ Changes take effect immediately — the user will see the updated access the nex
 
 ### Removing a user
 
-1. Click **👥** in the dashboard header
+1. Open the **Equipo** tab in the dashboard
 2. Find the user and click 🗑
 3. Confirm the deletion
 
@@ -83,8 +83,8 @@ This permanently deletes their login. They will not be able to access the system
 
 There is no self-service password reset in ElGatoMenu. If a staff member forgets their password:
 
-1. Delete their account (👥 → 🗑)
-2. Create a new one with a new password (👥 → + Añadir usuario)
+1. Delete their account (Equipo → 🗑)
+2. Create a new one with a new password (Equipo → + Añadir usuario)
 
 ### Creating an additional admin account
 
@@ -260,7 +260,7 @@ You will be prompted for the account email and a new password (typed twice). To 
 
 ### A staff member can't log in
 
-Make sure their account exists: go to **👥** in the dashboard and confirm their email is listed. If not, create a new account. If it is listed, delete and recreate it with a new password.
+Make sure their account exists: open the **Equipo** tab and confirm their email is listed. If not, create a new account. If it is listed, delete and recreate it with a new password.
 
 ---
 
@@ -268,14 +268,20 @@ Make sure their account exists: go to **👥** in the dashboard and confirm thei
 
 The dashboard uses a live connection (WebSocket) to receive orders without refreshing. If orders only appear after a manual refresh:
 
-1. Check that the `realtime` container is running:
+1. If you installed before version 0.2.0, run `./elgatomenu update`. Live updates didn't work in earlier versions; the update fixes the database and the gateway settings.
+2. Sign out and back in on that device (older logins carried no role).
+3. Check that the `realtime` container is running:
    ```bash
    ./elgatomenu status
    ```
-2. If it shows `Restarting`, restart it:
+4. If it shows `Restarting`, look at why, then restart it:
    ```bash
+   ./elgatomenu logs realtime
    docker compose restart realtime
    ```
+   "Tenant not found" means `docker/kong.yml` still has the old realtime address; `./elgatomenu update` fixes it.
+
+The customer's order page doesn't depend on this: it checks its order every few seconds.
 
 ---
 
@@ -283,7 +289,7 @@ The dashboard uses a live connection (WebSocket) to receive orders without refre
 
 Same cause as above — check the `realtime` container.
 
-Also confirm the staff member's account has the **Cocina** role (👥 in the dashboard).
+Also confirm the staff member's account has the **Cocina** role (Equipo tab).
 
 ---
 
@@ -342,11 +348,11 @@ docker compose build elgatomenu
 
 ### Change an admin password
 
-Log in to the dashboard → ⚙️ → account settings, or use Supabase Studio → Authentication → Users → edit the user.
+Run `./elgatomenu reset-password` on the restaurant computer: it asks for the account email and the new password.
 
 ### Change the restaurant name
 
-Go to ⚙️ in the dashboard → Información del restaurante → update the name → Guardar cambios. No restart needed.
+Go to the **Ajustes** tab → Información del restaurante → update the name → Guardar cambios. No restart needed.
 
 ---
 

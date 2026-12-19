@@ -14,6 +14,7 @@ A new look, "terracota y café", and live updates that actually work.
 - Order cards show the **receipt photo** (tap to enlarge), so a receipt can be checked by eye.
 - Kitchen: a dark board readable from across the kitchen, big quantities, wait time that keeps counting and turns red after 20 minutes, and oldest orders first.
 - Sign-in page with a preview of what the app does.
+- **Per-table QR codes:** the Código QR page takes an optional table number. That table's code opens the menu with `?mesa=N`, and checkout starts with the table filled in. The printed card shows the restaurant, the table and the QR (the dashboard bar no longer prints).
 
 ### Fixed
 - **Live updates never worked.** The dashboard, the kitchen and the customer's page only changed on reload. Five things were broken:

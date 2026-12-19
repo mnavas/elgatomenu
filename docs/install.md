@@ -64,7 +64,7 @@ The wizard walks you through three questions, then does everything automatically
 It shows a numbered list of your computer's IP addresses. Pick the one on your restaurant WiFi. If unsure, pick the first option.
 
 **Question 2 — Restaurant name**
-Shown to customers at the top of the menu. You can change it later in Settings.
+Shown to customers at the top of the menu. You can change it later in **Ajustes**.
 
 **Question 3 — Owner email and password**
 This is your admin login for the dashboard. Use a real email address you own. The password must be at least 6 characters and you will be asked to type it twice to confirm — the characters are hidden as you type.
@@ -79,18 +79,21 @@ When it finishes you will see something like:
 ```
 ✓ ElGatoMenu started.
 
-  App:       http://192.168.1.50:3000
-  Dashboard: http://192.168.1.50:3000/dashboard
-  Studio:    http://192.168.1.50:3001
+  On this computer:  http://localhost:3000/dashboard   staff dashboard
+  On your network:   http://192.168.1.50:3000   phones, tablets, the menu QR
+                     http://192.168.1.50:3000/dashboard   dashboard from another device
+  Database admin:    http://localhost:3001
 ```
 
-Open the Dashboard link in your browser and log in. The dashboard shows a **setup checklist** that walks you through the remaining steps: configuring your restaurant, building the menu, and printing the QR code for your tables.
+`./elgatomenu start` and `./elgatomenu hostname` print the same links any time.
+
+Open the dashboard link in your browser and sign in. The dashboard shows a **setup checklist** that walks you through the remaining steps: configuring your restaurant, building the menu, and printing the QR code for your tables.
 
 ---
 
 ## Step 3 — Configure your restaurant
 
-Go to **Settings** (⚙️ in the dashboard header).
+Go to the **Ajustes** tab in the dashboard top bar.
 
 ### Restaurant name and contact
 
@@ -203,7 +206,7 @@ Click **Guardar cambios** when done.
 
 ## Step 4 — Build your menu
 
-Click **🍽️ Carta** in the dashboard header.
+Click the **Carta** tab in the dashboard top bar.
 
 ### Add categories first
 
@@ -245,12 +248,11 @@ If a dish sells out, tap the **Activo** pill — it turns grey ("Oculto") and di
 
 Customers scan a QR code at the table to open the menu.
 
-1. Run `./elgatomenu hostname` to see your URL
-2. Go to a free QR generator (qr-code-generator.com or similar)
-3. Enter `http://192.168.1.50:3000`
-4. Download and print — one QR per table
+1. Open the **Código QR** tab in the dashboard.
+2. Leave **Número de mesa** empty for one code that works on every table, or type a table number to make that table's own code.
+3. Press **Imprimir**. Repeat for each table if you're making per-table codes.
 
-> **Tip:** Create a separate QR per table that includes the table number in the URL: `http://192.168.1.50:3000?mesa=5`. The order form will pre-fill the table number.
+A per-table code opens the menu with `?mesa=5` at the end of the link. At checkout the table number is already filled in, so customers can't type the wrong table.
 
 ---
 
@@ -258,7 +260,7 @@ Customers scan a QR code at the table to open the menu.
 
 If you have staff who will verify payments, manage the menu, or work in the kitchen, you can create individual logins for each person.
 
-Click **👥** in the dashboard header → **+ Añadir usuario**.
+Open the **Equipo** tab in the dashboard → **+ Añadir usuario**.
 
 Each staff member gets their own email and password, and you assign them access to the sections they need:
 - **Menú** — can edit items and prices
@@ -276,10 +278,11 @@ Do a dry run before your first real service:
 1. Open the customer URL on your phone
 2. Browse the menu, add items to the cart
 3. Place an order with your payment method
-4. Check the dashboard — the order should appear
+4. Check the dashboard — the order should appear by itself within a second (no reload)
 5. If using DeUna or Sipi: complete a test payment and upload the confirmation screenshot
 6. Verify the order from the dashboard
-7. If the kitchen screen is enabled: confirm the order appears there, mark it as done
+7. If the kitchen screen is enabled: confirm the order appears there on its own, then press **Listo para servir**
+8. On the phone, the order page should say **¡Tu pedido está listo!**
 
 If anything doesn't work, see [admin.md](admin.md) for troubleshooting.
 

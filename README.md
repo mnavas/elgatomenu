@@ -55,6 +55,7 @@ The wizard asks three questions (your network URL, restaurant name, and owner em
 - **Real-time dashboard** — new orders appear instantly with their dishes; see the receipt photo, verify or reject with one click
 - **Kitchen board** — a dark, big-type screen for a kitchen tablet; paid orders arrive live, oldest first, with a wait timer
 - **Live order status for customers** — their page moves from "paid" to "ready" by itself
+- **QR codes** — print one for the whole room or one per table; a table's own code fills in the table number at checkout
 - **Menu editor** — add/edit/delete categories and dishes, upload photos, toggle availability instantly
 - **Settings** — restaurant info, payment methods and account details, tax rate, service charge
 

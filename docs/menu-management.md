@@ -6,7 +6,7 @@ This guide explains how to manage your menu and how ElGatoMenu calculates the fi
 
 ## Managing the menu
 
-Go to **🍽️ Carta** in the dashboard header. You need either admin access or the Menú role to edit the menu.
+Go to the **Carta** tab in the dashboard top bar. You need either admin access or the Menú role to edit the menu.
 
 ### Categories
 

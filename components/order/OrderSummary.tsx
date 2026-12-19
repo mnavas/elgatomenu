@@ -52,7 +52,9 @@ interface Props {
 
 export default function OrderSummary({ restaurant, cart, onClose, onOrderCreated }: Props) {
   const [orderType, setOrderType] = useState<OrderType>('mesa')
-  const [tableNumber, setTableNumber] = useState('')
+  // A table's own QR code opens the menu with ?mesa=N: start with that table filled in
+  const [tableNumber, setTableNumber] = useState(() =>
+    typeof window === 'undefined' ? '' : (new URLSearchParams(window.location.search).get('mesa') ?? '').slice(0, 10))
   const [tableError, setTableError] = useState(false)
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(
     restaurant.accepted_payment_methods[0] ?? 'cash'

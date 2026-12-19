@@ -20,32 +20,33 @@ If the page doesn't load, run `./elgatomenu start` from the terminal. See [admin
 ## What your customers see
 
 **1. Customer scans the QR code at the table.**
-They land on the menu showing your restaurant's name, categories, and dishes with photos, descriptions, and prices.
+They land on the menu: your restaurant's name at the top, a bar of categories (tap one to jump to it), and each dish with its photo, description and price.
 
 **2. Customer builds their order.**
-They tap **+** on each dish, adjust quantities, then tap **Ver pedido** (the green button at the bottom) to review.
+They tap **+** on each dish; a **− / +** stepper appears to change the quantity. A bar at the bottom shows how many plates and the total. Tapping **Ver mi pedido** opens the summary.
 
-**3. Customer confirms the order.**
-On the summary screen they choose:
-- **Mesa** (dine-in) or **Para llevar** (takeout)
-- Table number (for dine-in)
-- Payment method
+**3. Customer confirms the order in three steps.**
+1. **Lo que pediste**: the dishes, with the full price breakdown (IVA and service included).
+2. **¿Dónde comes?**: **En mi mesa** (plus the table number) or **Para llevar**.
+3. **¿Cómo pagas?**: one card per payment method you accept.
 
-The total shown already includes all applicable taxes and service charges.
+Then **Confirmar pedido — $total**.
 
 **4. Payment — digital methods (DeUna, Sipi, Transferencia).**
 The customer sees:
-- The exact amount to pay (copied to clipboard automatically)
-- Your QR code or account details
-- A 15-minute countdown timer
-
-They complete the payment in their app, screenshot the confirmation, then return to ElGatoMenu and upload the screenshot.
+- Their order number and a 15-minute countdown (it turns amber in the last 2 minutes).
+- Your QR code or account details, with **Copiar** buttons (they say "Copiado" only when the copy worked).
+- Three short steps: pay in their app, then upload the screenshot.
 
 **5. Payment — cash or card.**
-No upload needed. The customer simply confirms the order, then comes to the counter to pay. Their order appears on your dashboard immediately.
+No upload needed. The customer sees a big order number to show at the till. Their order appears on your dashboard immediately.
 
 **6. Order tracking.**
-The customer sees a live status: Pendiente → Verificado → En cocina. The screen updates automatically when you verify their order.
+The customer's page updates by itself, with no reload:
+- Digital payments: Pedido recibido → Comprobante enviado → Verificando pago → En preparación → ¡Listo!
+- Cash and card: Pedido recibido → Paga en la caja → En preparación → ¡Listo!
+
+When the kitchen marks the order ready, they see **¡Tu pedido está listo!**
 
 ---
 
@@ -53,69 +54,75 @@ The customer sees a live status: Pendiente → Verificado → En cocina. The scr
 
 Open `/dashboard`. This is your main screen during service.
 
-### Header
+### Top bar
 
-```
-Mi Restaurante    [🔒 Pago anticipado]  [👨‍🍳 Cocina]  [🍽️ Carta]  [👥]  [⚙️]
-Panel de órdenes
-```
+The dark bar at the top is the same on every dashboard page:
 
-| Icon | What it opens |
-|---|---|
-| **Payment policy badge** | Shows current mode — tap to change in Settings |
-| **👨‍🍳 Cocina** | Kitchen dashboard (visible only when kitchen is enabled) |
-| **🍽️ Carta** | Menu editor |
-| **👥** | User and team management (admin only) |
-| **⚙️** | Settings (admin only) |
+| Tab | What it opens | Who sees it |
+|---|---|---|
+| **Pedidos** | This screen: orders to collect, verify and track | Payment access |
+| **Cocina** | The kitchen board | Kitchen access, and only if the kitchen screen is enabled in Ajustes |
+| **Carta** | Menu editor | Menu access |
+| **Código QR** | The menu's QR code to print for the tables | Admins |
+| **Equipo** | Staff accounts and what each person can see | Admins |
+| **Ajustes** | Restaurant info, payment methods, taxes, kitchen screen | Admins |
 
-### Stats bar
+The door icon at the right signs you out. On a phone the tabs scroll sideways.
+
+Under the **Pedidos** title, **En vivo** means the page updates by itself. The chip on the right shows the payment mode (**Pago anticipado** or **Pago al final**); change it in Ajustes.
+
+### Stats
 
 | Card | What it shows |
 |---|---|
-| **Cobrado hoy** | Total value of orders you have verified today |
-| **Por verificar** | Orders with a receipt waiting for your approval |
-| **Alertas** | Orders flagged as potentially fraudulent |
-
-These update in real time.
+| **Cobrado hoy** | Money collected today: verified orders, including ones the kitchen has already served |
+| **Por verificar** | Receipts waiting for your approval (turns amber) |
+| **Alertas** | Receipts flagged as possibly reused (turns red) |
 
 ### Order queues — upfront payment mode
 
-**Pendientes de verificación** — orders that need your action before the kitchen can start.
-**En cocina** — orders you have verified; kitchen is preparing them.
+**Por cobrar o verificar**: orders that need payment before the kitchen starts. Orders you can act on now (a receipt to check, or cash or card to collect) come first. Orders still waiting for the customer to pay come after.
+**En cocina**: orders you have verified; the kitchen is preparing them.
 
 ### Order queues — at-end payment mode
 
-**Órdenes activas** — all active orders for the session. Kitchen started when the order was placed; you collect payment when the customer finishes.
+**Pedidos activos**: all active orders. The kitchen started when the order was placed; you collect payment when the customer finishes.
 
 ---
 
 ## Reading an order card
 
 ```
-┌─ #42  Mesa 3  ·  12:34  ──────────────────────────────── 🟢 DeUna ─┐
-│                                                                        │
-│  2× Ceviche de camarón             $16.00                             │
-│  1× Jugo de naranja                 $2.50                             │
-│                                                                        │
-│  Subtotal $18.50 · IVA $2.78 · Servicio $1.85 · Total $23.13         │
-│                                                                        │
-│  ✅ Comprobante recibido                                               │
-│  OCR: $23.13 ✓ · TX: TXN-8471-B                                      │
-│                                                                        │
-│              [✕ Rechazar]              [✓ Verificar]                  │
-└────────────────────────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────┐
+▌ #42   🪑 Mesa 3                            [Por verificar]  │
+▌ 🏛 Transferencia                                             │
+▌                                                              │
+▌ 2× Ceviche de camarón                              $16.00   │
+▌ 1× Jugo de naranja                                  $2.50   │
+▌ - - - - - - - - - - - - - - - - - - - - - - - - - - - - -  │
+▌ Total                                              $23.13   │
+▌                                                              │
+▌ [🖼 Ver comprobante                                     › ] │
+▌ Monto en el comprobante: $23.13 — coincide ✓               │
+▌                                                              │
+▌ [ Pago correcto, a cocina ]      [ Rechazar ]               │
+└─────────────────────────────────────────────────────────────┘
 ```
 
-**Left border color:**
-- Grey — waiting for payment
-- Amber — receipt received, needs your review
-- Green — verified
-- Red — rejected or fraud alert
+**Left edge colour:**
+- Grey: waiting for payment
+- Amber: receipt received, needs your review
+- Green: verified
+- Red: rejected or fraud alert
 
-**OCR line** (digital payments only):
-- Amount the system read from the receipt image
-- ✓ = matches the order total
-- ⚠️ = doesn't match — check carefully before approving
+A new order arrives with a terracotta glow so you notice it.
+
+**Ver comprobante** shows a thumbnail of the customer's screenshot; tap it to see it full size (tap anywhere to close).
+
+**What the system read from the receipt** (digital payments only):
+- "coincide ✓": the amount matches the order total.
+- "no coincide": check the photo carefully before approving.
+- If the receipt couldn't be read automatically, the card says so. Open the photo and compare the amount yourself.
 
 ---
 
@@ -124,11 +131,11 @@ These update in real time.
 ### When to verify
 
 Verify when you are satisfied that payment was received:
-- **Digital payments** — the receipt amount matches the total and the screenshot looks real
-- **Cash** — you have the cash in your hand
-- **Card** — the terminal approved the transaction
+- **Digital payments**: the receipt amount matches the total and the screenshot looks real. Press **Pago correcto, a cocina**, then **Sí, verificar** to confirm (this can't be undone).
+- **Cash**: you have the cash in your hand. Press **Ya cobré en efectivo**.
+- **Card**: the terminal approved the payment. Press **Ya cobré con tarjeta**.
 
-Click **✓ Verificar**. The order moves to "En cocina" and the customer's screen updates. If the kitchen dashboard is enabled, the order also appears there for your kitchen team.
+The order moves to "En cocina", the kitchen board gets it at once, and the customer's page changes to "Pago confirmado".
 
 ### When to reject
 
@@ -137,7 +144,7 @@ Reject if:
 - The receipt is clearly wrong (wrong restaurant, wrong amount, wrong date)
 - You suspect fraud
 
-Click **✕ Rechazar**. The order is removed from the queue and the customer can see it was rejected.
+Press **Rechazar**. The order leaves the queue and the customer's page says the payment was rejected.
 
 ### In at-end mode
 
@@ -145,27 +152,27 @@ In at-end mode, the kitchen already started when the order was placed. Rejecting
 
 ---
 
-## The kitchen dashboard
+## The kitchen board
 
-If you have enabled the kitchen screen in Settings, your kitchen team can open it at:
+If you have enabled the kitchen screen in Ajustes, your kitchen team opens it from the **Cocina** tab, or directly at:
 ```
 http://{your-ip}:3000/dashboard/kitchen
 ```
 
-They log in with their own account (needs Kitchen access). The screen is designed for a tablet and shows a dark background that's easy to read in a busy kitchen.
+They sign in with their own account (needs Kitchen access). The board is made for a tablet: dark background, big type, readable from across the kitchen.
 
 **What the kitchen team sees:**
-- One card per verified order, sorted oldest first
-- Order number, table, and how long ago the order came in
-- The full list of items to prepare
-- A **✓ Listo** button
+- One ticket per paid order, **oldest first**; new tickets join the end of the line
+- The order number, **Mesa N** or **Para llevar**, and the wait time ("Ahora", "12 min"). The wait keeps counting and turns red after 20 minutes.
+- Each dish with a big quantity, plus any notes
+- A green **Listo para servir** button
 
-**When kitchen taps "Listo":**
-- The card disappears from the kitchen screen
-- The order moves to "Completado" and disappears from the owner dashboard too
-- The customer's status screen is updated
+**When the kitchen taps "Listo para servir":**
+- The ticket leaves the board
+- The order is marked completed and leaves the owner dashboard
+- The customer's page shows **¡Tu pedido está listo!**
 
-New orders appear automatically on the kitchen screen as you verify them — no manual refreshing needed.
+New tickets appear on their own as orders are paid. Nobody needs to refresh.
 
 ---
 
@@ -183,7 +190,7 @@ The system reads the transaction ID from the receipt text. If that ID has alread
 
 A red banner at the top of the dashboard:
 ```
-⚠️ 1 alerta de comprobante duplicado
+1 alerta de comprobante duplicado
 Última: Orden #47 — comprobante ya usado anteriormente
 [Ver orden #47]
 ```
@@ -196,7 +203,7 @@ The order card also gets a red left border.
 2. Look at the receipt image
 3. Compare with the previous order that used the same receipt
 4. **If fraud:** click ✕ Rechazar
-5. **If it's a genuine mistake** (e.g. customer accidentally re-submitted): click ✓ Verificar — a field appears asking you to write a short reason why you are approving despite the alert. Write it and confirm.
+5. **If it's a genuine mistake** (e.g. customer accidentally re-submitted): press **Aprobar de todos modos**. A field appears asking for a short reason for approving despite the alert; write it and press the button again.
 
 The reason is saved in the database along with your name, so there is a record of who approved it and why.
 
@@ -204,7 +211,7 @@ The reason is saved in the database along with your name, so there is a record o
 
 ## Managing the menu during service
 
-Go to **🍽️ Carta** at any time.
+Go to the **Carta** tab at any time.
 
 ### Hide a dish that sold out
 Find the dish, click the **Activo** pill — it turns grey ("Oculto") and disappears from the customer menu instantly. Click again to bring it back.
@@ -238,10 +245,10 @@ Same as DeUna/Sipi but the customer makes a bank transfer and uploads the transf
 ### Efectivo (cash)
 
 ```
-Customer confirms order (no payment screen shown) →
+Customer confirms order (their page shows a big order number to show at the till) →
 Order appears in dashboard: "Efectivo pendiente" →
 Customer comes to the counter and pays →
-You click ✓ Verificar
+You press Ya cobré en efectivo
 ```
 
 ### Tarjeta (card)
@@ -251,14 +258,14 @@ Customer confirms order →
 Order appears: "Tarjeta pendiente" →
 Customer comes to counter →
 You run the card on your terminal →
-You click ✓ Verificar
+You press Ya cobré con tarjeta
 ```
 
 ---
 
 ## End-of-day tasks
 
-1. **Check the stats bar** — "Cobrado hoy" shows total verified orders for the day.
+1. **Check the stats bar** — "Cobrado hoy" shows the money collected today, including orders already served.
 
 2. **Back up the database:**
 ```bash
@@ -276,7 +283,7 @@ This saves a backup file in the `backups/` folder. Do this every day before clos
 |---|---|
 | A dish sold out | Tap **Activo** in Carta → it shows "Oculto" |
 | Customer paid cash but the order timer expired | Reject it; take a new order if needed |
-| Receipt OCR read the wrong amount | If you confirmed payment yourself, click Verificar — you don't need OCR to match |
+| Receipt OCR read the wrong amount | Open **Ver comprobante** and check the photo yourself; if the payment is there, press **Pago correcto, a cocina**. The automatic reading doesn't have to match |
 | Customer says they paid but no receipt appears | Ask them to screenshot their payment confirmation and upload it again via the payment page |
 | Kitchen screen shows an old order | It was never marked done — tap ✓ Listo to clear it |
 | Dashboard is not updating in real time | Refresh the page; check the WiFi connection |
