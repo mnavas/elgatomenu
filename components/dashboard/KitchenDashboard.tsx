@@ -1,50 +1,51 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { useRouter } from 'next/navigation'
 import type { Order, Restaurant } from '@/lib/types'
 import { createClient } from '@/lib/supabase/client'
+import { subscribeAsStaff } from '@/lib/supabase/live'
 import { showToast } from '@/components/ui/Toast'
+import Icon from '@/components/ui/Icon'
 
 interface Props {
   restaurant: Restaurant
   initialOrders: Order[]
 }
 
-export default function KitchenDashboard({ restaurant, initialOrders }: Props) {
+export default function KitchenDashboard({ initialOrders }: Props) {
   const [orders, setOrders] = useState<Order[]>(initialOrders)
   const supabase = createClient()
-  const router = useRouter()
+  // "Hace N min" stays current
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => { const iv = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(iv) }, [])
 
-  async function handleLogout() {
-    await supabase.auth.signOut()
-    router.push('/dashboard/login')
-    router.refresh()
+  // The live event carries only the order row: fetch it with its dishes
+  async function withItems(o: Order): Promise<Order> {
+    const { data } = await supabase.from('orders').select('*, order_items(*)').eq('id', o.id).single()
+    return (data as Order) ?? o
+  }
+  function upsert(o: Order) {
+    // First in, first out: new tickets join the end of the line
+    setOrders(prev => prev.find(x => x.id === o.id) ? prev.map(x => x.id === o.id ? { ...x, ...o } : x) : [...prev, o])
   }
 
   useEffect(() => {
-    const channel = supabase
+    return subscribeAsStaff(supabase, sb => sb
       .channel('kitchen-orders')
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'orders' }, payload => {
         const o = payload.new as Order
-        if (o.status === 'verified') {
-          setOrders(prev => [o, ...prev])
-        }
+        if (o.status === 'verified') withItems(o).then(upsert)
       })
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'orders' }, payload => {
         const o = payload.new as Order
         if (o.status === 'completed' || o.status === 'rejected') {
           setOrders(prev => prev.filter(x => x.id !== o.id))
         } else if (o.status === 'verified') {
-          setOrders(prev => {
-            const exists = prev.find(x => x.id === o.id)
-            return exists ? prev.map(x => x.id === o.id ? { ...x, ...o } : x) : [o, ...prev]
-          })
+          withItems(o).then(upsert)
         }
       })
-      .subscribe()
-    return () => { supabase.removeChannel(channel) }
-  }, [supabase])
+    )
+  }, [supabase]) // eslint-disable-line react-hooks/exhaustive-deps
 
   async function handleDone(orderId: string) {
     const res = await fetch(`/api/orders/${orderId}`, {
@@ -61,39 +62,30 @@ export default function KitchenDashboard({ restaurant, initialOrders }: Props) {
   }
 
   return (
-    <div className="min-h-screen bg-zinc-900 text-white">
-      <div className="max-w-3xl mx-auto px-4 py-5">
-        <div className="flex items-center justify-between mb-6">
+    <div className="stage min-h-[calc(100vh-64px)]">
+      <div className="stage-glow -top-32 left-1/3 h-72 w-96 bg-brand-500/25" />
+      <div className="max-w-5xl mx-auto px-4 py-7">
+        <div className="flex items-end justify-between mb-6">
           <div>
-            <h1 className="text-xl font-bold">{restaurant.name}</h1>
-            <p className="text-sm text-zinc-400">Cocina</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-saffron/90">Cocina</p>
+            <h1 className="font-display text-4xl font-semibold">Por preparar</h1>
           </div>
-          <div className="flex items-center gap-3">
-            <span className={`h-2 w-2 rounded-full ${orders.length > 0 ? 'bg-amber-400 animate-pulse' : 'bg-zinc-600'}`} />
-            <span className="text-sm text-zinc-400">
-              {orders.length === 0 ? 'Sin pedidos' : `${orders.length} pedido${orders.length !== 1 ? 's' : ''}`}
-            </span>
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="flex h-8 w-8 items-center justify-center rounded-full bg-zinc-800 text-zinc-400 hover:bg-zinc-700 hover:text-zinc-200"
-              title="Cerrar sesión"
-              aria-label="Cerrar sesión"
-            >
-              ⏻
-            </button>
-          </div>
+          <span className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold ring-1 ${orders.length ? 'bg-saffron text-cafe ring-saffron' : 'bg-white/5 text-white/60 ring-white/10'}`}>
+            <span className={`h-2 w-2 rounded-full ${orders.length ? 'bg-cafe animate-pulse' : 'bg-white/30'}`} />
+            {orders.length === 0 ? 'Sin pedidos' : `${orders.length} pedido${orders.length !== 1 ? 's' : ''}`}
+          </span>
         </div>
 
         {orders.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-24 text-zinc-500">
-            <span className="text-5xl mb-4">🍳</span>
-            <p className="text-lg">Sin pedidos en cocina</p>
+          <div className="flex flex-col items-center justify-center py-24 text-white/50">
+            <span className="mb-4 grid h-24 w-24 place-items-center rounded-3xl bg-white/5 text-6xl ring-1 ring-white/10">🍳</span>
+            <p className="font-display text-2xl text-white/80">La cocina está al día</p>
+            <p className="text-sm mt-1">Los pedidos pagados aparecen aquí solos.</p>
           </div>
         ) : (
-          <div className="space-y-4">
-            {orders.map(order => (
-              <KitchenCard key={order.id} order={order} onDone={handleDone} />
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {orders.map((order, i) => (
+              <KitchenCard key={order.id} order={order} now={now} index={i} onDone={handleDone} />
             ))}
           </div>
         )}
@@ -102,9 +94,10 @@ export default function KitchenDashboard({ restaurant, initialOrders }: Props) {
   )
 }
 
-function KitchenCard({ order, onDone }: { order: Order; onDone: (id: string) => void }) {
+function KitchenCard({ order, now, index, onDone }: { order: Order; now: number; index: number; onDone: (id: string) => void }) {
   const [loading, setLoading] = useState(false)
-  const waitMinutes = Math.floor((Date.now() - new Date(order.created_at).getTime()) / 60000)
+  const waitMinutes = Math.max(0, Math.floor((now - new Date(order.created_at).getTime()) / 60000))
+  const late = waitMinutes >= 20
 
   async function handleClick() {
     setLoading(true)
@@ -113,37 +106,36 @@ function KitchenCard({ order, onDone }: { order: Order; onDone: (id: string) => 
   }
 
   return (
-    <div className="rounded-2xl bg-zinc-800 border border-zinc-700 overflow-hidden">
-      <div className="flex items-center justify-between px-5 py-4 border-b border-zinc-700">
-        <div className="flex items-center gap-3">
-          <span className="text-3xl font-black text-white">#{order.order_number}</span>
-          <div>
-            <p className="text-sm font-semibold text-zinc-100">
-              {order.order_type === 'mesa' ? `Mesa ${order.table_number}` : 'Para llevar'}
-            </p>
-            <p className="text-xs text-zinc-400">
-              {waitMinutes === 0 ? 'Ahora mismo' : `Hace ${waitMinutes} min`}
-            </p>
-          </div>
+    <div style={{ ['--i' as string]: index }}
+      className={`rise flex flex-col overflow-hidden rounded-3xl bg-white/[0.06] ring-1 backdrop-blur-md shadow-2xl ${late ? 'ring-brand-400/70' : 'ring-white/10'}`}>
+      <div className="flex items-start justify-between gap-3 px-5 pt-4 pb-3 border-b border-white/10">
+        <div>
+          <span className="font-display text-5xl font-semibold leading-none">#{order.order_number}</span>
+          <p className="mt-1.5 flex items-center gap-1.5 text-sm font-semibold text-white/90">
+            <Icon name={order.order_type === 'mesa' ? 'chair' : 'bag'} className="h-4 w-4 text-saffron" />
+            {order.order_type === 'mesa' ? `Mesa ${order.table_number}` : 'Para llevar'}
+          </p>
         </div>
-        <button
-          onClick={handleClick}
-          disabled={loading}
-          className="rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-emerald-400 active:bg-emerald-600 disabled:opacity-50"
-        >
-          {loading ? '…' : '✓ Listo'}
-        </button>
+        <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${late ? 'bg-brand-500 text-white' : 'bg-white/10 text-white/70'}`}>
+          <Icon name="clock" className="h-3.5 w-3.5" />{waitMinutes === 0 ? 'Ahora' : `${waitMinutes} min`}
+        </span>
       </div>
-      <ul className="px-5 py-4 space-y-2">
+      <ul className="flex-1 px-5 py-4 space-y-2.5">
         {(order.order_items ?? []).map(item => (
           <li key={item.id} className="flex items-baseline gap-3">
-            <span className="text-2xl font-black text-amber-400 w-7 text-right flex-shrink-0">
-              {item.quantity}×
-            </span>
-            <span className="text-base font-medium text-zinc-100">{item.name}</span>
+            <span className="font-display text-3xl font-semibold text-saffron w-10 text-right shrink-0">{item.quantity}×</span>
+            <span className="text-lg font-medium text-white">{item.name}</span>
           </li>
         ))}
+        {order.notes && <li className="rounded-xl bg-saffron/15 px-3 py-2 text-sm text-saffron">{order.notes}</li>}
       </ul>
+      <button
+        onClick={handleClick}
+        disabled={loading}
+        className="m-4 mt-0 flex items-center justify-center gap-2 rounded-2xl bg-green-500 py-3.5 text-base font-bold text-cafe transition hover:bg-green-400 active:scale-[.99] disabled:opacity-50"
+      >
+        <Icon name="check" className="h-5 w-5" strokeWidth={2.8} />{loading ? 'Marcando…' : 'Listo para servir'}
+      </button>
     </div>
   )
 }

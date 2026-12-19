@@ -6,6 +6,7 @@ import { PAYMENT_METHOD_LABELS } from '@/lib/types'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { showToast } from '@/components/ui/Toast'
+import Icon from '@/components/ui/Icon'
 
 interface Props {
   order: Order
@@ -16,19 +17,19 @@ interface Props {
   onReject: (id: string) => void
 }
 
-const METHOD_ICONS: Record<PaymentMethod, string> = {
-  deuna:    '🟢',
-  sipi:     '📱',
-  transfer: '🏦',
-  cash:     '💵',
-  card:     '💳',
+const METHOD_ICONS: Record<PaymentMethod, 'phone' | 'bank' | 'cash' | 'card'> = {
+  deuna:    'phone',
+  sipi:     'phone',
+  transfer: 'bank',
+  cash:     'cash',
+  card:     'card',
 }
 
 const borderColors: Record<string, string> = {
   pending_payment:  'border-l-zinc-300',
   receipt_received: 'border-l-amber-400',
   ocr_processing:   'border-l-amber-400',
-  verified:         'border-l-emerald-500',
+  verified:         'border-l-green-500',
   rejected:         'border-l-red-500',
   fraud:            'border-l-red-600',
 }
@@ -42,6 +43,7 @@ export default function OrderCard({ order, policy, currencySymbol, isNew, onVeri
   const [showOverride, setShowOverride] = useState(false)
   const [showConfirm, setShowConfirm] = useState(false)
   const [loading, setLoading] = useState(false)
+  const [zoom, setZoom] = useState(false)
 
   // Cash and card are both in-person: no receipt, staff verifies after collecting payment
   const isInPersonPayment = order.payment_method === 'cash' || order.payment_method === 'card'
@@ -50,8 +52,6 @@ export default function OrderCard({ order, policy, currencySymbol, isNew, onVeri
     (isInPersonPayment && order.status === 'pending_payment') ||
     order.status === 'receipt_received' ||
     order.status === 'ocr_processing'
-
-  const canReject = canVerify
 
   const amountMatch =
     receipt?.extracted_amount !== null &&
@@ -84,23 +84,24 @@ export default function OrderCard({ order, policy, currencySymbol, isNew, onVeri
   return (
     <div
       id={`order-${order.id}`}
-      className={`rounded-2xl bg-white shadow-sm border-l-4 overflow-hidden transition-all duration-500 ${borderClass} ${
-        isNew ? 'ring-2 ring-emerald-400 shadow-emerald-100 shadow-lg' : 'ring-1 ring-zinc-100'
+      className={`card-soft rounded-3xl bg-white border-l-[6px] overflow-hidden transition-all duration-500 ${borderClass} ${
+        isNew ? 'ring-2 ring-brand-400 shadow-glow' : 'ring-1 ring-zinc-200/70'
       }`}
     >
       <div className="p-4 space-y-3">
         {/* Header */}
         <div className="flex items-start justify-between gap-2">
           <div className="space-y-0.5">
-            <div className="flex items-center gap-2">
-              <span className="font-bold text-zinc-900">#{order.order_number}</span>
-              <span className="text-sm text-zinc-500">
+            <div className="flex items-baseline gap-2.5">
+              <span className="font-display text-2xl font-semibold text-zinc-900">#{order.order_number}</span>
+              <span className="inline-flex items-center gap-1 text-sm font-medium text-zinc-600">
+                <Icon name={order.order_type === 'mesa' ? 'chair' : 'bag'} className="h-4 w-4 text-brand-500" />
                 {order.order_type === 'mesa' ? `Mesa ${order.table_number}` : 'Para llevar'}
               </span>
             </div>
             {order.payment_method && (
-              <span className="inline-flex items-center gap-1 text-xs text-zinc-500">
-                {METHOD_ICONS[order.payment_method]} {PAYMENT_METHOD_LABELS[order.payment_method]}
+              <span className="inline-flex items-center gap-1.5 text-xs text-zinc-500">
+                <Icon name={METHOD_ICONS[order.payment_method]} className="h-3.5 w-3.5" /> {PAYMENT_METHOD_LABELS[order.payment_method]}
               </span>
             )}
           </div>
@@ -114,34 +115,54 @@ export default function OrderCard({ order, policy, currencySymbol, isNew, onVeri
         </div>
 
         {/* Items */}
-        <ul className="text-sm text-zinc-600 space-y-0.5">
+        <ul className="text-sm text-zinc-700 space-y-1">
           {(order.order_items ?? []).map(item => (
-            <li key={item.id} className="flex justify-between">
-              <span>{item.quantity}× {item.name}</span>
-              <span>{sym}{(Number(item.price) * item.quantity).toFixed(2)}</span>
+            <li key={item.id} className="flex justify-between gap-3">
+              <span><span className="font-semibold text-brand-600">{item.quantity}×</span> {item.name}</span>
+              <span className="tabular-nums text-zinc-500">{sym}{(Number(item.price) * item.quantity).toFixed(2)}</span>
             </li>
           ))}
         </ul>
 
-        <div className="flex justify-between font-semibold text-sm">
-          <span>Total pedido</span>
-          <span>{sym}{Number(order.total).toFixed(2)}</span>
+        <div className="flex items-baseline justify-between border-t border-dashed border-zinc-200 pt-2.5">
+          <span className="text-sm text-zinc-500">Total</span>
+          <span className="font-display text-xl font-semibold tabular-nums text-zinc-900">{sym}{Number(order.total).toFixed(2)}</span>
         </div>
+
+        {/* The photo itself, so staff can check it by eye */}
+        {receipt && (
+          <button onClick={() => setZoom(true)}
+            className="group flex w-full items-center gap-3 rounded-2xl bg-zinc-50 p-2 text-left ring-1 ring-zinc-200/70 transition hover:bg-brand-50 hover:ring-brand-200">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={`/api/receipts/${receipt.id}/image`} alt="" loading="lazy" className="h-14 w-14 rounded-xl object-cover bg-zinc-200" />
+            <span className="flex-1 text-sm font-medium text-zinc-700 group-hover:text-brand-700">Ver comprobante</span>
+            <Icon name="chevron" className="h-4 w-4 text-zinc-400" />
+          </button>
+        )}
+        {zoom && receipt && (
+          <div role="dialog" aria-label="Comprobante" onClick={() => setZoom(false)}
+            className="fixed inset-0 z-50 grid place-items-center bg-cafe/85 p-4 backdrop-blur-sm">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={`/api/receipts/${receipt.id}/image`} alt={`Comprobante del pedido #${order.order_number}`}
+              className="max-h-[85vh] max-w-full rounded-2xl shadow-2xl" />
+            <p className="mt-3 text-sm text-white/70">Toca en cualquier lugar para cerrar</p>
+          </div>
+        )}
 
         {/* OCR results (digital methods only) */}
         {receipt && receipt.ocr_status === 'done' && (
           <div className={`rounded-xl p-3 space-y-1 text-xs ${amountMatch === false ? 'bg-red-50 border border-red-200' : 'bg-zinc-50'}`}>
             {receipt.extracted_tx_id && (
-              <p className="text-zinc-600">🔑 TX: <span className="font-mono font-medium">{receipt.extracted_tx_id}</span></p>
+              <p className="text-zinc-600">Transacción: <span className="font-mono font-medium">{receipt.extracted_tx_id}</span></p>
             )}
             {receipt.extracted_amount !== null && (
-              <p className={`font-semibold ${amountMatch ? 'text-emerald-700' : 'text-red-700 text-sm'}`}>
-                💰 Monto en comprobante: {sym}{Number(receipt.extracted_amount).toFixed(2)}
-                {amountMatch ? ' ✓' : ` ⚠️ No coincide (pedido: ${sym}${Number(order.total).toFixed(2)})`}
+              <p className={`font-semibold ${amountMatch ? 'text-green-700' : 'text-red-700 text-sm'}`}>
+                Monto en el comprobante: {sym}{Number(receipt.extracted_amount).toFixed(2)}
+                {amountMatch ? ' — coincide ✓' : ` — no coincide (el pedido es ${sym}${Number(order.total).toFixed(2)})`}
               </p>
             )}
             {receipt.extracted_sender && (
-              <p className="text-zinc-600">👤 {receipt.extracted_sender}</p>
+              <p className="text-zinc-600">Enviado por: {receipt.extracted_sender}</p>
             )}
           </div>
         )}
@@ -149,7 +170,7 @@ export default function OrderCard({ order, policy, currencySymbol, isNew, onVeri
           <p className="text-xs text-amber-600 animate-pulse">Leyendo comprobante…</p>
         )}
         {receipt && receipt.ocr_status === 'failed' && (
-          <p className="text-xs text-orange-600">No se pudo leer el comprobante automáticamente — verifica el monto a ojo y aprueba si corresponde</p>
+          <p className="text-xs text-amber-700">No se pudo leer el comprobante solo. Ábrelo arriba, revisa el monto y aprueba si coincide.</p>
         )}
 
         {/* Fraud duplicate info */}
@@ -177,7 +198,7 @@ export default function OrderCard({ order, policy, currencySymbol, isNew, onVeri
         {showConfirm && !isDuplicate && (
           <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2.5 space-y-2">
             <p className="text-xs font-semibold text-amber-800">¿Confirmar verificación?</p>
-            <p className="text-xs text-amber-700">Esta acción es irreversible y enviará el pedido a cocina.</p>
+            <p className="text-xs text-amber-700">El pedido pasa a cocina y no se puede deshacer.</p>
             <div className="flex gap-2">
               <Button onClick={handleVerify} loading={loading} size="sm" className="flex-1">
                 Sí, verificar
@@ -200,12 +221,12 @@ export default function OrderCard({ order, policy, currencySymbol, isNew, onVeri
               className="flex-1"
             >
               {order.payment_method === 'cash'
-                ? '💵 Cobrar en efectivo'
+                ? 'Ya cobré en efectivo'
                 : order.payment_method === 'card'
-                  ? '💳 Cobrar con tarjeta'
+                  ? 'Ya cobré con tarjeta'
                   : isDuplicate && !showOverride
-                    ? '⚠️ Sobrepasar'
-                    : '✓ Verificar y a cocina'
+                    ? 'Aprobar de todos modos'
+                    : 'Pago correcto, a cocina'
               }
             </Button>
             <Button

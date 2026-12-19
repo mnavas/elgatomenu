@@ -12,7 +12,7 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const classes: Record<Variant, string> = {
-  primary:   'bg-emerald-600 text-white hover:bg-emerald-700 disabled:bg-emerald-300',
+  primary:   'btn-brand',
   secondary: 'bg-white text-zinc-900 border border-zinc-300 hover:bg-zinc-50 disabled:opacity-50',
   danger:    'bg-red-600 text-white hover:bg-red-700 disabled:bg-red-300',
   ghost:     'bg-transparent text-zinc-700 hover:bg-zinc-100 disabled:opacity-50',
@@ -29,7 +29,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
     <button
       ref={ref}
       disabled={disabled || loading}
-      className={`inline-flex items-center justify-center gap-2 font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${classes[variant]} ${sizes[size]} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${classes[variant]} ${sizes[size]} ${className}`}
       {...props}
     >
       {loading && (

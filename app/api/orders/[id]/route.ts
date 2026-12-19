@@ -5,6 +5,22 @@ import { NextRequest } from 'next/server'
 
 const ALLOWED_STATUSES = ['verified', 'rejected', 'completed']
 
+// Public: the customer's payment page checks its own order's status by id
+// (a random UUID only that customer has). Only the fields that page shows.
+export async function GET(
+  _req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const { id } = await params
+  const { data } = await createServiceClient()
+    .from('orders')
+    .select('id, status, expires_at, updated_at')
+    .eq('id', id)
+    .single()
+  if (!data) return Response.json({ error: 'Order not found' }, { status: 404 })
+  return Response.json(data)
+}
+
 export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -39,7 +55,7 @@ export async function PATCH(
 
   const { data: order } = await supabase
     .from('orders')
-    .select('id, status, payment_method, receipt:receipts(*)')
+    .select('id, status, payment_method, receipt:receipts!receipts_order_id_fkey(*)')
     .eq('id', id)
     .single()
 

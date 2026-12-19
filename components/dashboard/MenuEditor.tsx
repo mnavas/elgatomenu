@@ -2,7 +2,6 @@
 
 import { useState, useRef } from 'react'
 import Image from 'next/image'
-import Link from 'next/link'
 import type { Category, MenuItem } from '@/lib/types'
 
 interface Props {
@@ -250,7 +249,7 @@ export default function MenuEditor({ initialCategories, initialItems, currencySy
   function renderItemForm() {
     if (!editingItem) return null
     return (
-      <div className="rounded-xl border-2 border-emerald-400 bg-emerald-50 p-4 space-y-3">
+      <div className="rounded-xl border-2 border-brand-400 bg-brand-50 p-4 space-y-3">
         <div className="flex gap-2">
           <div className="w-14">
             <label className="text-xs font-medium text-zinc-500">Emoji</label>
@@ -260,7 +259,7 @@ export default function MenuEditor({ initialCategories, initialItems, currencySy
               onChange={e => setEditingItem(prev => prev && ({ ...prev, emoji: e.target.value }))}
               placeholder="🍕"
               maxLength={4}
-              className="mt-1 w-full rounded-lg border border-zinc-300 px-2 py-2 text-center text-lg focus:border-transparent focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              className="mt-1 w-full rounded-lg border border-zinc-300 px-2 py-2 text-center text-lg focus:border-transparent focus:outline-none focus:ring-2 focus:ring-brand-500"
             />
           </div>
           <div className="flex-1">
@@ -271,7 +270,7 @@ export default function MenuEditor({ initialCategories, initialItems, currencySy
               value={editingItem.name}
               onChange={e => setEditingItem(prev => prev && ({ ...prev, name: e.target.value }))}
               placeholder="Ceviche de camarón"
-              className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:border-transparent focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:border-transparent focus:outline-none focus:ring-2 focus:ring-brand-500"
             />
           </div>
           <div className="w-24">
@@ -285,7 +284,7 @@ export default function MenuEditor({ initialCategories, initialItems, currencySy
                 value={editingItem.price}
                 onChange={e => setEditingItem(prev => prev && ({ ...prev, price: e.target.value }))}
                 placeholder="0.00"
-                className="w-full rounded-lg border border-zinc-300 py-2 pl-6 pr-2 text-sm focus:border-transparent focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                className="w-full rounded-lg border border-zinc-300 py-2 pl-6 pr-2 text-sm focus:border-transparent focus:outline-none focus:ring-2 focus:ring-brand-500"
               />
             </div>
           </div>
@@ -298,7 +297,7 @@ export default function MenuEditor({ initialCategories, initialItems, currencySy
             onChange={e => setEditingItem(prev => prev && ({ ...prev, description: e.target.value }))}
             placeholder="Descripción corta (opcional)"
             rows={2}
-            className="mt-1 w-full resize-none rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:border-transparent focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            className="mt-1 w-full resize-none rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:border-transparent focus:outline-none focus:ring-2 focus:ring-brand-500"
           />
         </div>
 
@@ -308,11 +307,11 @@ export default function MenuEditor({ initialCategories, initialItems, currencySy
             onClick={() => setEditingItem(prev => prev && ({ ...prev, available: !prev.available }))}
             className={`flex items-center gap-2 rounded-lg border-2 px-3 py-1.5 text-sm font-medium transition-colors ${
               editingItem.available
-                ? 'border-emerald-400 bg-emerald-50 text-emerald-700'
+                ? 'border-brand-400 bg-brand-50 text-brand-700'
                 : 'border-zinc-300 text-zinc-400'
             }`}
           >
-            <span className={`h-4 w-4 rounded-full border-2 ${editingItem.available ? 'border-emerald-500 bg-emerald-500' : 'border-zinc-300'}`} />
+            <span className={`h-4 w-4 rounded-full border-2 ${editingItem.available ? 'border-brand-500 bg-brand-500' : 'border-zinc-300'}`} />
             {editingItem.available ? 'Disponible' : 'No disponible'}
           </button>
         </div>
@@ -376,7 +375,7 @@ export default function MenuEditor({ initialCategories, initialItems, currencySy
             type="button"
             onClick={saveItem}
             disabled={busy}
-            className="flex-1 rounded-lg bg-emerald-600 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+            className="flex-1 rounded-lg bg-brand-600 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
           >
             {busy ? 'Guardando…' : 'Guardar'}
           </button>
@@ -411,12 +410,12 @@ export default function MenuEditor({ initialCategories, initialItems, currencySy
                 onChange={e => setCatNameDraft(e.target.value)}
                 onKeyDown={e => { if (e.key === 'Enter') saveCat(); if (e.key === 'Escape') setEditingCatId(null) }}
                 placeholder="Nombre de categoría"
-                className="flex-1 rounded-lg border-2 border-emerald-400 px-3 py-1.5 text-sm font-semibold focus:outline-none"
+                className="flex-1 rounded-lg border-2 border-brand-400 px-3 py-1.5 text-sm font-semibold focus:outline-none"
               />
               <button
                 onClick={saveCat}
                 disabled={busy}
-                className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
               >
                 {busy ? '…' : 'Guardar'}
               </button>
@@ -491,7 +490,7 @@ export default function MenuEditor({ initialCategories, initialItems, currencySy
                   title={item.available ? 'Marcar no disponible' : 'Marcar disponible'}
                   className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium transition-colors ${
                     item.available
-                      ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200'
+                      ? 'bg-brand-100 text-brand-700 hover:bg-brand-200'
                       : 'bg-zinc-100 text-zinc-400 hover:bg-zinc-200'
                   }`}
                 >
@@ -525,7 +524,7 @@ export default function MenuEditor({ initialCategories, initialItems, currencySy
                 setEditingItem(null)
                 setTimeout(() => startNewItem(catId), 0)
               }}
-              className="flex w-full items-center gap-2 rounded-xl border border-dashed border-zinc-300 px-3 py-2 text-sm text-zinc-400 hover:border-emerald-400 hover:text-emerald-600"
+              className="flex w-full items-center gap-2 rounded-xl border border-dashed border-zinc-300 px-3 py-2 text-sm text-zinc-400 hover:border-brand-400 hover:text-brand-600"
             >
               <span className="text-lg leading-none">+</span>
               Añadir plato
@@ -542,15 +541,13 @@ export default function MenuEditor({ initialCategories, initialItems, currencySy
     <div className="mx-auto max-w-2xl px-4 py-8 space-y-6">
       {/* Header */}
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          <Link href="/dashboard" className="text-sm text-zinc-500 hover:text-zinc-700">
-            ← Dashboard
-          </Link>
-          <h1 className="text-xl font-bold text-zinc-900">Carta</h1>
+        <div>
+          <h1 className="font-display text-3xl font-semibold text-zinc-900">Carta</h1>
+          <p className="mt-1 text-sm text-zinc-500">Los cambios se ven en la carta de tus clientes al instante.</p>
         </div>
         <button
           onClick={startNewCat}
-          className="rounded-xl bg-zinc-900 px-4 py-2 text-sm font-semibold text-white hover:bg-zinc-700"
+          className="btn-brand rounded-xl px-4 py-2 text-sm"
         >
           + Categoría
         </button>
@@ -566,12 +563,12 @@ export default function MenuEditor({ initialCategories, initialItems, currencySy
             onChange={e => setCatNameDraft(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter') saveCat(); if (e.key === 'Escape') setEditingCatId(null) }}
             placeholder="Nombre de la categoría"
-            className="flex-1 rounded-xl border-2 border-emerald-400 px-4 py-2.5 text-sm font-semibold focus:outline-none"
+            className="flex-1 rounded-xl border-2 border-brand-400 px-4 py-2.5 text-sm font-semibold focus:outline-none"
           />
           <button
             onClick={saveCat}
             disabled={busy}
-            className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+            className="rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
           >
             {busy ? '…' : 'Guardar'}
           </button>
@@ -600,7 +597,7 @@ export default function MenuEditor({ initialCategories, initialItems, currencySy
           </div>
           <button
             onClick={startNewCat}
-            className="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700"
+            className="rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-700"
           >
             + Crear primera categoría
           </button>

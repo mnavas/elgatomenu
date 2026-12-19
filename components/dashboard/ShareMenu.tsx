@@ -1,7 +1,6 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import Link from 'next/link'
 import QRCode from 'qrcode'
 import { showToast } from '@/components/ui/Toast'
 
@@ -30,11 +29,8 @@ export default function ShareMenu({ restaurantName, appUrl }: Props) {
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-8 space-y-6">
-      <div className="flex items-center gap-4 print:hidden">
-        <Link href="/dashboard" className="text-sm text-zinc-500 hover:text-zinc-700">
-          ← Dashboard
-        </Link>
-        <h1 className="text-xl font-bold text-zinc-900">Compartir menú</h1>
+      <div className="print:hidden">
+        <h1 className="font-display text-3xl font-semibold text-zinc-900">Código QR de tu carta</h1>
       </div>
 
       <p className="text-sm text-zinc-600 print:hidden">
@@ -63,7 +59,7 @@ export default function ShareMenu({ restaurantName, appUrl }: Props) {
         <button
           type="button"
           onClick={() => window.print()}
-          className="flex-1 rounded-xl bg-emerald-600 py-3 font-semibold text-white transition-colors hover:bg-emerald-700"
+          className="flex-1 rounded-xl bg-brand-600 py-3 font-semibold text-white transition-colors hover:bg-brand-700"
         >
           🖨️ Imprimir
         </button>

@@ -20,7 +20,7 @@ export async function POST(req: NextRequest) {
 
   const { data: receipt } = await supabase
     .from('receipts')
-    .select('*, orders!inner(id, total, payment_method)')
+    .select('*, orders!receipts_order_id_fkey!inner(id, total, payment_method)')
     .eq('id', receiptId)
     .single()
 

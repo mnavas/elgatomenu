@@ -1,9 +1,11 @@
 import type { Metadata, Viewport } from 'next'
-import { Geist } from 'next/font/google'
+import { Geist, Geist_Mono, Fraunces } from 'next/font/google'
 import './globals.css'
 import { ToastProvider } from '@/components/ui/Toast'
 
 const geist = Geist({ subsets: ['latin'], variable: '--font-geist' })
+const geistMono = Geist_Mono({ subsets: ['latin'], variable: '--font-geist-mono' })
+const fraunces = Fraunces({ subsets: ['latin'], variable: '--font-fraunces', axes: ['SOFT', 'opsz'] })
 
 export const metadata: Metadata = {
   title: 'ElGatoMenu',
@@ -13,7 +15,7 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  themeColor: '#1D9E75',
+  themeColor: '#c8431f',
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
@@ -21,8 +23,8 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="es" className={`${geist.variable} h-full`}>
-      <body className="min-h-full bg-zinc-50 font-sans antialiased">
+    <html lang="es" className={`${geist.variable} ${fraunces.variable} ${geistMono.variable} h-full`}>
+      <body className="min-h-full bg-zinc-50 bg-tile font-sans antialiased">
         {children}
         <ToastProvider />
       </body>

@@ -8,7 +8,7 @@ export async function checkByImageHash(
 ): Promise<DuplicateCheckResult> {
   const query = supabase
     .from('receipts')
-    .select('id, order_id, orders!inner(order_number)')
+    .select('id, order_id, orders!receipts_order_id_fkey!inner(order_number)')
     .eq('image_hash', imageHash)
     .limit(1)
 
@@ -32,7 +32,7 @@ export async function checkByTransactionId(
 ): Promise<DuplicateCheckResult> {
   const query = supabase
     .from('receipts')
-    .select('id, order_id, orders!inner(order_number)')
+    .select('id, order_id, orders!receipts_order_id_fkey!inner(order_number)')
     .eq('extracted_tx_id', txId)
     .limit(1)
 

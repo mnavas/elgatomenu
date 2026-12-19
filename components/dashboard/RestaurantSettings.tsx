@@ -2,7 +2,6 @@
 
 import { useState, useMemo, useEffect, useRef, type ReactNode } from 'react'
 import Image from 'next/image'
-import { useRouter } from 'next/navigation'
 import type { Restaurant, PaymentMethod, PaymentPolicy } from '@/lib/types'
 import { PAYMENT_METHOD_LABELS } from '@/lib/types'
 import { calcBreakdown } from '@/lib/pricing'
@@ -64,7 +63,6 @@ export default function RestaurantSettings({ restaurant }: Props) {
   const [saved, setSaved]       = useState(false)
   const [dirty, setDirty]       = useState(false)
   const [errorMsg, setErrorMsg] = useState('')
-  const router = useRouter()
 
   // Warn before closing the tab with unsaved changes
   useEffect(() => {
@@ -74,10 +72,17 @@ export default function RestaurantSettings({ restaurant }: Props) {
     return () => window.removeEventListener('beforeunload', warn)
   }, [dirty])
 
-  function handleBack() {
-    if (dirty && !confirm('Tienes cambios sin guardar. ¿Salir de todas formas?')) return
-    router.push('/dashboard')
-  }
+  // Links in the navigation bar also ask before leaving unsaved changes
+  useEffect(() => {
+    if (!dirty) return
+    function onClick(e: MouseEvent) {
+      const a = (e.target as HTMLElement).closest('a[href]')
+      if (!a || a.getAttribute('target') === '_blank') return
+      if (!confirm('Tienes cambios sin guardar. ¿Salir de todas formas?')) { e.preventDefault(); e.stopPropagation() }
+    }
+    document.addEventListener('click', onClick, true)
+    return () => document.removeEventListener('click', onClick, true)
+  }, [dirty])
 
   function set(field: string, value: unknown) {
     setForm(prev => ({ ...prev, [field]: value }))
@@ -172,11 +177,9 @@ export default function RestaurantSettings({ restaurant }: Props) {
 
   return (
     <div className="max-w-2xl mx-auto px-4 py-8 space-y-8">
-      <div className="flex items-center gap-4">
-        <button type="button" onClick={handleBack} className="text-sm text-zinc-500 hover:text-zinc-700">
-          ← Dashboard
-        </button>
-        <h1 className="text-xl font-bold text-zinc-900">Configuración</h1>
+      <div>
+        <h1 className="font-display text-3xl font-semibold text-zinc-900">Ajustes</h1>
+        <p className="mt-1 text-sm text-zinc-500">Datos del restaurante, cómo cobras y precios.</p>
       </div>
 
       {/* Basic info */}
@@ -219,7 +222,7 @@ export default function RestaurantSettings({ restaurant }: Props) {
               onClick={() => set('currency_symbol', s)}
               className={`rounded-xl border-2 px-4 py-2 text-sm font-bold transition-colors ${
                 form.currency_symbol === s
-                  ? 'border-emerald-500 bg-emerald-50 text-emerald-700'
+                  ? 'border-brand-500 bg-brand-50 text-brand-700'
                   : 'border-zinc-200 text-zinc-700 hover:border-zinc-300'
               }`}
             >
@@ -234,7 +237,7 @@ export default function RestaurantSettings({ restaurant }: Props) {
               value={CURRENCY_PRESETS.includes(form.currency_symbol) ? '' : form.currency_symbol}
               onChange={e => set('currency_symbol', e.target.value)}
               placeholder="…"
-              className="w-14 rounded-lg border border-zinc-300 px-2 py-2 text-center text-sm font-bold text-zinc-900 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              className="w-14 rounded-lg border border-zinc-300 px-2 py-2 text-center text-sm font-bold text-zinc-900 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-brand-500"
             />
           </div>
         </div>
@@ -349,7 +352,7 @@ export default function RestaurantSettings({ restaurant }: Props) {
               onClick={() => set('payment_policy', p)}
               className={`rounded-xl border-2 p-4 text-left transition-colors ${
                 form.payment_policy === p
-                  ? 'border-emerald-500 bg-emerald-50'
+                  ? 'border-brand-500 bg-brand-50'
                   : 'border-zinc-200 hover:border-zinc-300'
               }`}
             >
@@ -373,14 +376,14 @@ export default function RestaurantSettings({ restaurant }: Props) {
           {ALL_METHODS.map(({ method, desc }) => {
             const active = form.accepted_payment_methods.includes(method)
             return (
-              <div key={method} className={`rounded-xl border-2 transition-colors ${active ? 'border-emerald-400' : 'border-zinc-200'}`}>
+              <div key={method} className={`rounded-xl border-2 transition-colors ${active ? 'border-brand-400' : 'border-zinc-200'}`}>
                 <button
                   type="button"
                   onClick={() => toggleMethod(method)}
                   className="flex w-full items-center gap-3 px-4 py-3 text-left"
                 >
                   <span className={`flex h-5 w-5 flex-shrink-0 items-center justify-center rounded border-2 ${
-                    active ? 'border-emerald-500 bg-emerald-500' : 'border-zinc-300'
+                    active ? 'border-brand-500 bg-brand-500' : 'border-zinc-300'
                   }`}>
                     {active && <span className="text-xs font-bold text-white">✓</span>}
                   </span>
@@ -436,7 +439,7 @@ export default function RestaurantSettings({ restaurant }: Props) {
           onClick={handleSave}
           disabled={saving || !form.name.trim()}
           className={`w-full rounded-xl py-3 font-semibold text-white transition-colors disabled:opacity-50 ${
-            dirty ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-zinc-400'
+            dirty ? 'bg-brand-600 hover:bg-brand-700' : 'bg-zinc-400'
           }`}
         >
           {saving ? 'Guardando…' : saved && !dirty ? '✓ Cambios guardados' : 'Guardar cambios'}
@@ -568,10 +571,10 @@ function RadioCard({ active, onClick, label, desc, extra }: {
   label: string; desc: string; extra?: ReactNode
 }) {
   return (
-    <div className={`rounded-xl border-2 transition-colors ${active ? 'border-emerald-500 bg-emerald-50' : 'border-zinc-200'}`}>
+    <div className={`rounded-xl border-2 transition-colors ${active ? 'border-brand-500 bg-brand-50' : 'border-zinc-200'}`}>
       <button type="button" onClick={onClick} className="flex w-full items-start gap-3 px-4 py-3 text-left">
         <span className={`mt-0.5 flex h-4 w-4 flex-shrink-0 items-center justify-center rounded-full border-2 ${
-          active ? 'border-emerald-500 bg-emerald-500' : 'border-zinc-300'
+          active ? 'border-brand-500 bg-brand-500' : 'border-zinc-300'
         }`}>
           {active && <span className="h-1.5 w-1.5 rounded-full bg-white" />}
         </span>
@@ -595,7 +598,7 @@ function RateInput({ label, value, onChange, hint }: { label: string; value: str
           value={value}
           onChange={e => onChange(e.target.value)}
           placeholder="0"
-          className="w-full rounded-lg border border-zinc-300 px-3 py-1.5 pr-8 text-sm text-zinc-900 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-emerald-500"
+          className="w-full rounded-lg border border-zinc-300 px-3 py-1.5 pr-8 text-sm text-zinc-900 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-brand-500"
         />
         <span className="absolute right-2 top-1/2 -translate-y-1/2 text-sm text-zinc-400">%</span>
       </div>
@@ -615,7 +618,7 @@ function FixedInput({ sym, value, onChange }: { sym: string; value: string; onCh
           value={value}
           onChange={e => onChange(e.target.value)}
           placeholder="1.00"
-          className="w-full rounded-lg border border-zinc-300 px-3 py-1.5 pl-7 text-sm text-zinc-900 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-emerald-500"
+          className="w-full rounded-lg border border-zinc-300 px-3 py-1.5 pl-7 text-sm text-zinc-900 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-brand-500"
         />
       </div>
     </div>
@@ -627,9 +630,9 @@ function ToggleCard({ active, onClick, label, desc }: { active: boolean; onClick
     <button
       type="button"
       onClick={onClick}
-      className={`flex w-full items-start gap-3 rounded-xl border-2 p-4 text-left transition-colors ${active ? 'border-emerald-500 bg-emerald-50' : 'border-zinc-200 hover:border-zinc-300'}`}
+      className={`flex w-full items-start gap-3 rounded-xl border-2 p-4 text-left transition-colors ${active ? 'border-brand-500 bg-brand-50' : 'border-zinc-200 hover:border-zinc-300'}`}
     >
-      <span className={`mt-0.5 flex h-5 w-9 flex-shrink-0 items-center rounded-full transition-colors ${active ? 'bg-emerald-500' : 'bg-zinc-300'}`}>
+      <span className={`mt-0.5 flex h-5 w-9 flex-shrink-0 items-center rounded-full transition-colors ${active ? 'bg-brand-500' : 'bg-zinc-300'}`}>
         <span className={`h-4 w-4 rounded-full bg-white shadow transition-transform ${active ? 'translate-x-4' : 'translate-x-0.5'}`} />
       </span>
       <div>
@@ -660,7 +663,7 @@ function Field({ label, value, onChange, placeholder }: {
         value={value}
         onChange={e => onChange(e.target.value)}
         placeholder={placeholder}
-        className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm text-zinc-900 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-emerald-500"
+        className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm text-zinc-900 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-brand-500"
       />
     </div>
   )

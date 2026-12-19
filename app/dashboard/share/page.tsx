@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation'
+import DashShell from '@/components/dashboard/DashShell'
 import { cookies } from 'next/headers'
 import { createServerClient } from '@supabase/ssr'
 import { getRestaurant } from '@/lib/restaurant'
@@ -29,5 +30,9 @@ export default async function SharePage() {
   const restaurant = await getRestaurant()
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000'
 
-  return <ShareMenu restaurantName={restaurant.name} appUrl={appUrl} />
+  return (
+    <DashShell>
+      <ShareMenu restaurantName={restaurant.name} appUrl={appUrl} />
+    </DashShell>
+  )
 }

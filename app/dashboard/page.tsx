@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation'
+import DashShell from '@/components/dashboard/DashShell'
 import { cookies } from 'next/headers'
 import { createServerClient } from '@supabase/ssr'
 import { createServiceClient } from '@/lib/supabase/server'
@@ -39,7 +40,7 @@ export default async function DashboardPage() {
   const [{ data: orders }, { count: menuItemCount }] = await Promise.all([
     supabase
       .from('orders')
-      .select('*, order_items(*), receipt:receipts(*)')
+      .select('*, order_items(*), receipt:receipts!receipts_order_id_fkey(*)')
       .not('status', 'in', '("expired","completed")')
       .order('created_at', { ascending: false }),
     supabase
@@ -48,11 +49,13 @@ export default async function DashboardPage() {
   ])
 
   return (
-    <DashboardScreen
+    <DashShell>
+      <DashboardScreen
       restaurant={restaurant}
       initialOrders={orders ?? []}
       profile={profile}
       menuItemCount={menuItemCount ?? 0}
     />
+    </DashShell>
   )
 }

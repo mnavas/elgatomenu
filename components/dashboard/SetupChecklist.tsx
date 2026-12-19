@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import Icon from '@/components/ui/Icon'
 
 interface Props {
   nameConfigured: boolean
@@ -12,21 +13,21 @@ export default function SetupChecklist({ nameConfigured, menuHasItems }: Props) 
     {
       done: nameConfigured,
       href: '/dashboard/settings',
-      icon: '✏️',
+      icon: 'settings' as const,
       title: 'Configura tu restaurante',
       desc: 'Ponle nombre a tu restaurante y configura cómo te pagan los clientes.',
     },
     {
       done: menuHasItems,
       href: '/dashboard/menu',
-      icon: '🍽️',
+      icon: 'menu' as const,
       title: 'Crea tu carta',
       desc: 'Agrega categorías y platos con precios y fotos.',
     },
     {
       done: false,
       href: '/dashboard/share',
-      icon: '📱',
+      icon: 'share' as const,
       title: 'Comparte el menú con tus clientes',
       desc: 'Imprime el código QR y colócalo en las mesas.',
     },
@@ -34,40 +35,42 @@ export default function SetupChecklist({ nameConfigured, menuHasItems }: Props) 
   const firstPending = steps.findIndex(s => !s.done)
 
   return (
-    <div className="rounded-2xl border-2 border-emerald-200 bg-emerald-50/60 p-5 space-y-3">
-      <div>
-        <h2 className="font-bold text-zinc-900">👋 ¡Bienvenido! Prepara tu restaurante</h2>
+    <div className="relative overflow-hidden rounded-3xl bg-white p-5 sm:p-6 space-y-4 ring-1 ring-brand-200 shadow-lift">
+      <div className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-brand-100 blur-2xl" />
+      <div className="relative">
+        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-brand-600">Primeros pasos</p>
+        <h2 className="font-display text-2xl font-semibold text-zinc-900">Prepara tu restaurante</h2>
         <p className="text-sm text-zinc-500 mt-0.5">
           Sigue estos pasos para empezar a recibir pedidos.
         </p>
       </div>
-      <ol className="space-y-2">
+      <ol className="relative space-y-2">
         {steps.map((step, i) => (
           <li key={step.href}>
             <Link
               href={step.href}
-              className={`flex items-center gap-3 rounded-xl border bg-white px-4 py-3 transition-colors ${
+              className={`flex items-center gap-3 rounded-2xl border bg-white px-4 py-3 transition ${
                 i === firstPending
-                  ? 'border-emerald-400 shadow-sm hover:border-emerald-500'
+                  ? 'border-brand-400 shadow-glow hover:-translate-y-0.5'
                   : 'border-zinc-200 hover:border-zinc-300'
               }`}
             >
               <span
                 className={`flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full text-sm font-bold ${
-                  step.done ? 'bg-emerald-500 text-white' : 'bg-zinc-100 text-zinc-500'
+                  step.done ? 'bg-green-600 text-white' : i === firstPending ? 'btn-brand text-white' : 'bg-zinc-100 text-zinc-500'
                 }`}
               >
-                {step.done ? '✓' : i + 1}
+                {step.done ? <Icon name="check" className="h-4 w-4" strokeWidth={3} /> : i + 1}
               </span>
               <div className="min-w-0 flex-1">
-                <p className={`text-sm font-semibold ${step.done ? 'text-zinc-400 line-through' : 'text-zinc-900'}`}>
-                  {step.icon} {step.title}
+                <p className={`flex items-center gap-1.5 text-sm font-semibold ${step.done ? 'text-zinc-400 line-through' : 'text-zinc-900'}`}>
+                  <Icon name={step.icon} className="h-4 w-4 text-brand-500" /> {step.title}
                 </p>
                 {!step.done && (
                   <p className="text-xs text-zinc-500 mt-0.5">{step.desc}</p>
                 )}
               </div>
-              <span className="text-zinc-300">›</span>
+              <Icon name="chevron" className="h-4 w-4 text-zinc-300" />
             </Link>
           </li>
         ))}

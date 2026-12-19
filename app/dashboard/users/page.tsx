@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation'
+import DashShell from '@/components/dashboard/DashShell'
 import { cookies } from 'next/headers'
 import { createServerClient } from '@supabase/ssr'
-import Link from 'next/link'
 import { getProfile } from '@/lib/getProfile'
 import { createServiceClient } from '@/lib/supabase/server'
 import UserManagement from '@/components/dashboard/UserManagement'
@@ -54,13 +54,8 @@ export default async function UsersPage() {
   const staffWithEmail = profiles.map(p => ({ ...p, email: emailMap[p.user_id] ?? '' }))
 
   return (
-    <div>
-      <div className="max-w-2xl mx-auto px-4 pt-6">
-        <Link href="/dashboard" className="text-sm text-zinc-500 hover:text-zinc-700">
-          ← Dashboard
-        </Link>
-      </div>
+    <DashShell>
       <UserManagement initialStaff={staffWithEmail} />
-    </div>
+    </DashShell>
   )
 }

@@ -210,8 +210,9 @@ def get_local_ips():
             ips.add(info[4][0])
     except Exception:
         pass
-    ips.discard("127.0.0.1")
-    return sorted(ips)
+    # Drop every loopback address: Ubuntu maps the hostname to 127.0.1.1, which looks
+    # real but no phone or other computer can open.
+    return sorted(ip for ip in ips if not ip.startswith("127."))
 
 # ── .env helpers ──────────────────────────────────────────────────────────────
 
@@ -225,18 +226,19 @@ def _check_installed():
         sys.exit(1)
 
 def _print_urls(app_url=None):
-    if app_url:
-        base = app_url
-        print("  App:       " + cyan(base))
-        print("  Dashboard: " + bold(cyan(base + "/dashboard")))
-        print("  Studio:    " + cyan(base.replace(":3000", ":3001")))
-        return
-    ips = get_local_ips()
-    if ips:
-        base = f"http://{ips[0]}:3000"
-        print("  App:       " + cyan(base))
-        print("  Dashboard: " + bold(cyan(base + "/dashboard")))
-        print("  Studio:    " + cyan(f"http://{ips[0]}:3001"))
+    """Both links, every time: this computer, and the address phones on the network use."""
+    if not app_url:
+        ips = get_local_ips()
+        app_url = f"http://{ips[0]}:3000" if ips else None
+    print()
+    print("  On this computer:  " + bold(cyan("http://localhost:3000/dashboard")) + "   staff dashboard")
+    if app_url and "localhost" not in app_url:
+        print("  On your network:   " + bold(cyan(app_url)) + "   phones, tablets, the menu QR")
+        print("                     " + cyan(app_url.rstrip("/") + "/dashboard") + "   dashboard from another device")
+    else:
+        print("  On your network:   " + yellow("not set") + f" — run {bold(_cmd() + ' hostname')} so phones can open the menu")
+    print("  Database admin:    " + cyan("http://localhost:3001"))
+    print()
 
 def _read_env_value(key: str) -> str:
     env = _env_file()
@@ -608,6 +610,48 @@ def cmd_status():
     run("docker compose ps")
 
 
+def _patch_kong() -> bool:
+    """Bring an existing docker/kong.yml up to date with fixes made to the template.
+
+    kong.yml is generated once at install (it holds this install's keys), so
+    template fixes never reach it on their own. Returns True if it changed.
+    """
+    kong = HERE / "docker" / "kong.yml"
+    if not kong.exists():
+        return False
+    text = kong.read_text()
+    # Realtime needs to be called as "realtime-dev…" to find its tenant (live updates)
+    fixed = text.replace("url: http://realtime:4000/socket/",
+                         "url: http://realtime-dev.supabase-realtime:4000/socket/")
+    if fixed == text:
+        return False
+    kong.write_text(fixed)
+    ok("docker/kong.yml updated (live updates).")
+    return True
+
+
+def _apply_migrations():
+    """Apply database changes added after the first install.
+
+    The files in supabase/migrations only run automatically when the database is
+    first created. Migrations 002 and later are written to be safe to run again,
+    so every update re-applies them; 000/001 (roles and tables) are skipped.
+    """
+    files = sorted((HERE / "supabase" / "migrations").glob("*.sql"))
+    for f in files:
+        if f.name[:3] in ("000", "001"):
+            continue
+        try:
+            subprocess.run(
+                "docker compose exec -T -e PGOPTIONS=--client-min-messages=warning db bash -c 'PGPASSWORD=$POSTGRES_PASSWORD psql -q -v ON_ERROR_STOP=1 -U postgres -d postgres'",
+                input=f.read_bytes(), shell=True, check=True, cwd=HERE,
+                stdout=subprocess.DEVNULL,
+            )
+            ok(f"Database: {f.name}")
+        except subprocess.CalledProcessError:
+            warn(f"Could not apply {f.name}. Run {bold(_cmd() + ' logs')} to see why.")
+
+
 def cmd_update():
     print(f"\n{bold('ElGatoMenu — Update')}\n")
 
@@ -621,7 +665,14 @@ def cmd_update():
     run("docker compose build elgatomenu")
 
     step(4, "Restarting…")
+    kong_changed = _patch_kong()
     run("docker compose up -d")
+    if kong_changed:
+        run("docker compose restart kong")
+
+    step(5, "Updating the database…")
+    _wait_for_supabase()
+    _apply_migrations()
 
     print()
     ok(bold("ElGatoMenu updated and restarted."))

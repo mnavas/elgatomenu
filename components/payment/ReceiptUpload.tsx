@@ -111,7 +111,7 @@ export default function ReceiptUpload({ orderId, onSubmitted }: Props) {
   }
 
   return (
-    <div className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-zinc-100 space-y-4">
+    <div className="card-soft rounded-3xl bg-white p-5 ring-1 ring-zinc-200/70 space-y-4">
       <p className="text-sm font-medium text-zinc-700">
         {isShared ? 'Comprobante recibido por compartir — revísalo y confirma el envío' : 'Sube tu comprobante de pago'}
       </p>
@@ -122,10 +122,10 @@ export default function ReceiptUpload({ orderId, onSubmitted }: Props) {
       ) : (
         <button
           onClick={() => inputRef.current?.click()}
-          className="flex w-full flex-col items-center gap-2 rounded-xl border-2 border-dashed border-zinc-300 p-8 text-zinc-500 hover:border-emerald-400 hover:text-emerald-600 transition-colors"
+          className="group flex w-full flex-col items-center gap-2 rounded-2xl border-2 border-dashed border-brand-200 bg-brand-50/40 p-8 text-zinc-500 transition hover:border-brand-400 hover:bg-brand-50 hover:text-brand-700"
         >
-          <span className="text-3xl">📸</span>
-          <span className="text-sm font-medium">Seleccionar imagen</span>
+          <span className="grid h-14 w-14 place-items-center rounded-2xl btn-brand text-2xl transition group-hover:scale-105">📸</span>
+          <span className="text-base font-semibold text-zinc-800">Elegir la captura del pago</span>
           <span className="text-xs">JPEG o PNG, máx 10 MB</span>
         </button>
       )}

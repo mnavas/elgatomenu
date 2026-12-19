@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation'
+import Link from 'next/link'
 import { createServiceClient } from '@/lib/supabase/server'
 import { getRestaurant } from '@/lib/restaurant'
 import PaymentScreen from '@/components/payment/PaymentScreen'
@@ -15,7 +16,7 @@ export default async function PayPage({
 
   const { data: order } = await supabase
     .from('orders')
-    .select('*, order_items(*), receipt:receipts(*)')
+    .select('*, order_items(*), receipt:receipts!receipts_order_id_fkey(*)')
     .eq('id', orderId)
     .single()
 
@@ -27,12 +28,12 @@ export default async function PayPage({
         <span className="text-4xl">⏰</span>
         <h1 className="text-xl font-bold text-zinc-900">Pedido expirado</h1>
         <p className="text-zinc-500">Este pedido ya no está disponible.</p>
-        <a
+        <Link
           href="/"
-          className="rounded-xl bg-emerald-600 px-6 py-3 text-sm font-medium text-white hover:bg-emerald-700"
+          className="rounded-xl bg-brand-600 px-6 py-3 text-sm font-medium text-white hover:bg-brand-700"
         >
           Volver al menú
-        </a>
+        </Link>
       </div>
     )
   }

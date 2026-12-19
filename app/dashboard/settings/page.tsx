@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation'
+import DashShell from '@/components/dashboard/DashShell'
 import { cookies } from 'next/headers'
 import { createServerClient } from '@supabase/ssr'
 import { getRestaurant } from '@/lib/restaurant'
@@ -27,5 +28,9 @@ export default async function SettingsPage() {
   if (!user) redirect('/dashboard/login')
 
   const restaurant = await getRestaurant()
-  return <RestaurantSettings restaurant={restaurant} />
+  return (
+    <DashShell>
+      <RestaurantSettings restaurant={restaurant} />
+    </DashShell>
+  )
 }

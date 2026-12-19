@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation'
+import DashShell from '@/components/dashboard/DashShell'
 import { cookies } from 'next/headers'
 import { createServerClient } from '@supabase/ssr'
 import { createServiceClient } from '@/lib/supabase/server'
@@ -42,5 +43,9 @@ export default async function KitchenPage() {
     .eq('status', 'verified')
     .order('created_at', { ascending: true })
 
-  return <KitchenDashboard restaurant={restaurant} initialOrders={orders ?? []} />
+  return (
+    <DashShell>
+      <KitchenDashboard restaurant={restaurant} initialOrders={orders ?? []} />
+    </DashShell>
+  )
 }

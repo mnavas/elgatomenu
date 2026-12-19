@@ -1,6 +1,8 @@
 'use client'
 
+import { useState } from 'react'
 import type { Restaurant } from '@/lib/types'
+import Icon from '@/components/ui/Icon'
 
 interface Props {
   restaurant: Restaurant
@@ -16,14 +18,10 @@ export default function TransferPayment({ restaurant, total }: Props) {
     )
   }
 
-  function copyField(text: string) {
-    navigator.clipboard.writeText(text).catch(() => {})
-  }
-
   return (
     <div className="space-y-4">
-      <div className="rounded-2xl bg-zinc-50 border border-zinc-200 p-4 space-y-3">
-        <p className="text-xs font-medium text-zinc-500 uppercase tracking-wide">Datos para transferencia</p>
+      <div className="card-soft rounded-3xl bg-white ring-1 ring-zinc-200/70 p-5 space-y-3">
+        <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-zinc-500"><Icon name="bank" className="h-4 w-4 text-brand-600" />Datos para transferir</p>
 
         {restaurant.transfer_bank && (
           <Row label="Banco" value={restaurant.transfer_bank} />
@@ -35,35 +33,45 @@ export default function TransferPayment({ restaurant, total }: Props) {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-xs text-zinc-500">N° de cuenta</p>
-              <p className="font-mono font-semibold text-zinc-900">{restaurant.transfer_account_number}</p>
+              <p className="font-mono text-lg font-semibold tracking-wide text-zinc-900">{restaurant.transfer_account_number}</p>
             </div>
-            <button
-              onClick={() => copyField(restaurant.transfer_account_number!)}
-              className="text-xs text-emerald-700 hover:underline"
-            >
-              Copiar
-            </button>
+            <CopyButton text={restaurant.transfer_account_number} label="Copiar número de cuenta" />
           </div>
         )}
 
         <div className="border-t border-zinc-200 pt-3 flex items-center justify-between">
           <div>
             <p className="text-xs text-zinc-500">Monto a transferir</p>
-            <p className="text-2xl font-bold text-emerald-700">{restaurant.currency_symbol ?? '$'}{Number(total).toFixed(2)}</p>
+            <p className="font-display text-3xl font-semibold tabular-nums text-brand-700">{restaurant.currency_symbol ?? '$'}{Number(total).toFixed(2)}</p>
           </div>
-          <button
-            onClick={() => copyField(Number(total).toFixed(2))}
-            className="text-xs text-emerald-700 hover:underline"
-          >
-            Copiar monto
-          </button>
+          <CopyButton text={Number(total).toFixed(2)} label="Copiar monto" />
         </div>
       </div>
 
-      <div className="rounded-xl bg-blue-50 border border-blue-200 px-4 py-3 text-sm text-blue-700">
-        Realiza la transferencia y sube el comprobante de pago.
-      </div>
+      <ol className="grid grid-cols-3 gap-2 text-center text-xs text-zinc-600">
+        {['Abre la app de tu banco', 'Transfiere el monto exacto', 'Sube aquí el comprobante'].map((t, i) => (
+          <li key={t} className="rounded-2xl bg-white px-2 py-3 ring-1 ring-zinc-200/70">
+            <span className="mx-auto mb-1.5 grid h-6 w-6 place-items-center rounded-full bg-brand-100 text-[11px] font-bold text-brand-700">{i + 1}</span>{t}
+          </li>
+        ))}
+      </ol>
     </div>
+  )
+}
+
+// Says "Copiado" only when the copy really worked
+function CopyButton({ text, label }: { text: string; label: string }) {
+  const [state, setState] = useState<'idle' | 'ok' | 'fail'>('idle')
+  async function copy() {
+    try { await navigator.clipboard.writeText(text); setState('ok') } catch { setState('fail') }
+    setTimeout(() => setState('idle'), 2000)
+  }
+  return (
+    <button onClick={copy} aria-label={label}
+      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition ${state === 'ok' ? 'bg-green-100 text-green-700' : 'bg-brand-50 text-brand-700 hover:bg-brand-100'}`}>
+      <Icon name={state === 'ok' ? 'check' : 'copy'} className="h-3.5 w-3.5" />
+      {state === 'ok' ? 'Copiado' : state === 'fail' ? 'Mantén presionado para copiar' : 'Copiar'}
+    </button>
   )
 }
 

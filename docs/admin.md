@@ -154,6 +154,9 @@ Always back up first. The update command:
 1. Pulls the latest version from GitHub
 2. Rebuilds the web app
 3. Restarts all services
+4. Applies database changes from new versions (`supabase/migrations/002…` onward — safe to run more than once) and brings `docker/kong.yml` up to date
+
+Staff may need to sign in again after updating to 0.2.0 (their old login tokens had no role).
 
 The app is briefly unavailable during the restart step (usually under 30 seconds).
 
@@ -184,6 +187,10 @@ Login: username `supabase`, password = your Postgres password (found in `.env` a
 ### The `.env` file
 
 The `.env` file in the `elgatomenu` folder contains all secrets: database password, signing keys, and internal tokens. Never share this file. If it is ever exposed, run `./elgatomenu install` on a fresh copy to generate new secrets (this resets the database — back up first).
+
+### Accounts
+
+Only the owner can create accounts: from **Equipo** in the dashboard, or with `./elgatomenu add-owner`. Public sign-up is switched off (`GOTRUE_DISABLE_SIGNUP: "true"` in `docker-compose.yml`). Leave it that way: an account without a staff profile is treated as an admin, so open sign-up would let anyone on the network into the dashboard.
 
 ### Network exposure
 

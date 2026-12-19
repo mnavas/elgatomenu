@@ -55,8 +55,16 @@ services:
       GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:${POSTGRES_PASSWORD}@db:5432/postgres
       GOTRUE_SITE_URL: ${SITE_URL}
       GOTRUE_URI_ALLOW_LIST: ${ADDITIONAL_REDIRECT_URLS}
-      GOTRUE_DISABLE_SIGNUP: "false"
+      # Accounts are created only by the owner (Equipo page / ./elgatomenu add-owner,
+      # through the admin API). Open sign-up would let anyone with the public key
+      # make an account, and accounts without a staff profile count as admin.
+      GOTRUE_DISABLE_SIGNUP: "true"
       GOTRUE_JWT_SECRET: ${JWT_SECRET}
+      # Without these, sign-ins get a token with an empty role: the database can't
+      # act as "" and live updates (Realtime) reject the subscription.
+      GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
+      GOTRUE_JWT_AUD: authenticated
+      GOTRUE_JWT_ADMIN_ROLES: service_role
       GOTRUE_JWT_EXP: ${JWT_EXPIRY}
       GOTRUE_MAILER_AUTOCONFIRM: "true"
       API_EXTERNAL_URL: ${NEXT_PUBLIC_SUPABASE_URL}
@@ -85,8 +93,20 @@ services:
   realtime:
     image: supabase/realtime:v2.30.34
     restart: unless-stopped
+    # Realtime raises its open-file limit at start and crash-loops if Docker's
+    # limit is lower ("ulimit: open files: cannot modify limit").
+    ulimits:
+      nofile:
+        soft: 1048576
+        hard: 1048576
     networks:
-      - elgatomenu
+      elgatomenu:
+        # Realtime takes the tenant from the first part of the hostname it's
+        # called by. Its seed creates the tenant "realtime-dev", so the gateway
+        # must call it by this name (same as the official Supabase setup);
+        # calling it "realtime" fails with "Tenant not found" and no live updates.
+        aliases:
+          - realtime-dev.supabase-realtime
     depends_on:
       db:
         condition: service_healthy

@@ -4,6 +4,17 @@ Self-hosted restaurant ordering and payment web app. One installation = one rest
 
 **No commissions. No cloud dependency. One command to install.**
 
+<p>
+<img src="docs/screenshots/menu.png" width="200" alt="Customer menu">
+<img src="docs/screenshots/order.png" width="200" alt="Order summary">
+<img src="docs/screenshots/pay.png" width="200" alt="Paying by transfer">
+<img src="docs/screenshots/ready.png" width="200" alt="Order ready">
+</p>
+<p>
+<img src="docs/screenshots/orders.png" width="400" alt="Staff dashboard">
+<img src="docs/screenshots/kitchen.png" width="400" alt="Kitchen board">
+</p>
+
 ---
 
 ## Quick start
@@ -41,7 +52,9 @@ The wizard asks three questions (your network URL, restaurant name, and owner em
 - **Digital payments** — DeUna QR, Sipi, bank transfer: amount auto-copied to clipboard, 15-min countdown, receipt upload
 - **In-person payments** — cash and card orders go straight to the kitchen queue; staff verifies after collecting
 - **OCR fraud detection** — Tesseract.js reads every receipt, checks for duplicate transaction IDs and reused image files
-- **Real-time dashboard** — new orders appear instantly; verify or reject with one click
+- **Real-time dashboard** — new orders appear instantly with their dishes; see the receipt photo, verify or reject with one click
+- **Kitchen board** — a dark, big-type screen for a kitchen tablet; paid orders arrive live, oldest first, with a wait timer
+- **Live order status for customers** — their page moves from "paid" to "ready" by itself
 - **Menu editor** — add/edit/delete categories and dishes, upload photos, toggle availability instantly
 - **Settings** — restaurant info, payment methods and account details, tax rate, service charge
 

@@ -1,26 +1,104 @@
 @import "tailwindcss";
 
+/*
+ * ElGatoMenu's look: "terracota y café".
+ * Warm cream paper, terracotta for actions, dark café for show surfaces, and a faint
+ * tile pattern. `zinc` is remapped to warm neutrals so every existing class picks it up;
+ * `brand` is the terracotta scale. Green is kept only for money states (paid, verified).
+ */
+@theme {
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-fraunces), ui-serif, Georgia, serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
+  --color-zinc-50:  #fbf7f1;
+  --color-zinc-100: #f4ede3;
+  --color-zinc-200: #e8ded0;
+  --color-zinc-300: #d6c8b6;
+  --color-zinc-400: #a9988a;
+  --color-zinc-500: #7f6f63;
+  --color-zinc-600: #5f5249;
+  --color-zinc-700: #493e37;
+  --color-zinc-800: #322a25;
+  --color-zinc-900: #221c18;
+  --color-zinc-950: #15110e;
+
+  --color-brand-50:  #fff4ee;
+  --color-brand-100: #ffe4d6;
+  --color-brand-200: #fec5aa;
+  --color-brand-300: #fb9e77;
+  --color-brand-400: #f2744a;
+  --color-brand-500: #e2552c;
+  --color-brand-600: #c8431f;
+  --color-brand-700: #a3351b;
+  --color-brand-800: #822d1b;
+  --color-brand-900: #6a2819;
+
+  --color-cafe:     #1f1813;
+  --color-cafe-800: #2a211b;
+  --color-cafe-700: #3a2e26;
+  --color-crema:    #fbf7f1;
+  --color-saffron:  #f4a52a;
+
+  --shadow-soft: 0 1px 2px rgb(34 28 24 / .05), 0 6px 18px -6px rgb(34 28 24 / .10);
+  --shadow-lift: 0 2px 4px rgb(34 28 24 / .06), 0 16px 36px -12px rgb(34 28 24 / .22);
+  --shadow-glow: 0 8px 22px -8px rgb(200 67 31 / .55);
+
+  --animate-rise: rise .45s cubic-bezier(.2,.8,.2,1) both;
+  --animate-pop: pop .35s cubic-bezier(.2,.8,.2,1) both;
+  --animate-drift: drift 18s ease-in-out infinite;
+  --animate-wiggle: wiggle .5s ease-in-out;
+}
+
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes pop { 0% { transform: scale(.6); opacity: 0; } 70% { transform: scale(1.12); opacity: 1; } 100% { transform: scale(1); } }
+@keyframes drift { 0%,100% { transform: translate(0,0) scale(1); } 50% { transform: translate(5%,-4%) scale(1.08); } }
+@keyframes floaty { 0%,100% { transform: translateY(0) rotate(var(--r,0deg)); } 50% { transform: translateY(-10px) rotate(var(--r,0deg)); } }
+.float-a { --r: -4deg; animation: floaty 7s ease-in-out infinite; }
+.float-b { --r: 3deg; animation: floaty 8s ease-in-out -2s infinite; }
+.float-c { --r: -2deg; animation: floaty 6.5s ease-in-out -4s infinite; }
+@keyframes wiggle { 0%,100% { transform: rotate(0); } 25% { transform: rotate(-8deg); } 75% { transform: rotate(8deg); } }
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --terracota: linear-gradient(135deg, #f2744a 0%, #e2552c 45%, #b93a1c 100%);
+  /* Faint tile (azulejo) pattern, warm on cream */
+  --tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48'%3E%3Cg fill='none' stroke='%23b0703f' stroke-opacity='.09'%3E%3Cpath d='M24 4 44 24 24 44 4 24Z'/%3E%3Ccircle cx='24' cy='24' r='5'/%3E%3Cpath d='M0 0h48v48H0z'/%3E%3C/g%3E%3C/svg%3E");
+  --tile-dark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48'%3E%3Cg fill='none' stroke='%23ffc9a8' stroke-opacity='.06'%3E%3Cpath d='M24 4 44 24 24 44 4 24Z'/%3E%3Ccircle cx='24' cy='24' r='5'/%3E%3C/g%3E%3C/svg%3E");
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  body { background: var(--color-crema); color: var(--color-zinc-900); }
+  h1, h2, .font-display { font-family: var(--font-display); letter-spacing: -0.01em; }
+  ::selection { background: rgb(251 158 119 / .45); }
+  :focus-visible { outline: 2px solid var(--color-brand-500); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer components {
+  .bg-tile { background-image: var(--tile); }
+  .btn-brand {
+    background-image: var(--terracota); color: white; font-weight: 600;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / .28), var(--shadow-glow);
+    transition: transform .15s, filter .15s;
+  }
+  .btn-brand:hover { filter: brightness(1.05); transform: translateY(-1px); }
+  .btn-brand:active { transform: none; filter: brightness(.95); }
+  .btn-brand:disabled { opacity: .55; transform: none; box-shadow: none; }
+
+  /* Dark café stage: hero headers, sign-in, kitchen */
+  .stage {
+    position: relative; isolation: isolate; overflow: hidden; color: white;
+    background-color: var(--color-cafe);
+    background-image:
+      radial-gradient(600px 380px at 90% -20%, rgb(226 85 44 / .42), transparent 60%),
+      radial-gradient(520px 420px at -10% 120%, rgb(244 165 42 / .20), transparent 60%),
+      var(--tile-dark);
+  }
+  .stage-glow { position: absolute; z-index: -1; border-radius: 9999px; filter: blur(48px); pointer-events: none; animation: var(--animate-drift); }
+
+  .card-soft { background: white; border-radius: 1.25rem; box-shadow: var(--shadow-soft); border: 1px solid rgb(232 222 208 / .8); }
+  .rise { animation: var(--animate-rise); animation-delay: calc(var(--i, 0) * 40ms); }
+  .text-terracota { background-image: var(--terracota); -webkit-background-clip: text; background-clip: text; color: transparent; }
 }

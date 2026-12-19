@@ -8,13 +8,26 @@ import { Button } from '@/components/ui/Button'
 import OrderTypeSelector from './OrderTypeSelector'
 import { getOrCreateSessionId } from '@/lib/session'
 import { showToast } from '@/components/ui/Toast'
+import Icon from '@/components/ui/Icon'
 
 const METHOD_ICONS: Record<PaymentMethod, string> = {
-  deuna:    '🟢',
-  sipi:     '📱',
-  transfer: '🏦',
-  cash:     '💵',
-  card:     '💳',
+  deuna:    'wallet',
+  sipi:     'phone',
+  transfer: 'bank',
+  cash:     'cash',
+  card:     'card',
+}
+
+function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
+  return (
+    <section className="rise" style={{ ['--i' as string]: n }}>
+      <h3 className="mb-2.5 flex items-center gap-2 font-display text-lg font-semibold text-zinc-900">
+        <span className="grid h-6 w-6 place-items-center rounded-full bg-cafe font-sans text-xs font-bold text-white">{n}</span>
+        {title}
+      </h3>
+      {children}
+    </section>
+  )
 }
 
 // 0.125 → "12.5", 0.15 → "15" (Math.round would show 12.5% as 13%)
@@ -83,26 +96,28 @@ export default function OrderSummary({ restaurant, cart, onClose, onOrderCreated
   const submitLabel = `Confirmar pedido — ${sym}${total.toFixed(2)}`
 
   return (
-    <div className="fixed inset-0 z-30 flex flex-col bg-white">
-      <div className="flex items-center gap-3 px-4 py-3 border-b border-zinc-100">
-        <button onClick={onClose} className="text-zinc-500 hover:text-zinc-900">
-          ← Volver
+    <div className="fixed inset-0 z-30 flex flex-col bg-crema bg-tile animate-rise">
+      <div className="flex items-center gap-3 px-3 py-3 border-b border-zinc-200/70 bg-crema/90 backdrop-blur-md">
+        <button onClick={onClose} className="flex items-center gap-0.5 rounded-full px-2 py-1 text-sm text-zinc-600 hover:bg-white hover:text-zinc-900">
+          <Icon name="back" className="h-4 w-4" />Seguir pidiendo
         </button>
-        <h2 className="flex-1 text-center font-semibold text-zinc-900">Tu pedido</h2>
+        <h2 className="flex-1 text-right pr-2 font-display text-xl font-semibold text-zinc-900">Tu pedido</h2>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-4 py-4 space-y-5">
-        {/* Items */}
-        <div className="space-y-2">
+      <div className="flex-1 overflow-y-auto px-4 py-5 space-y-6 mx-auto w-full max-w-2xl">
+        <Step n={1} title="Lo que pediste">
+        <div className="card-soft p-4">
+        <div className="space-y-2.5">
           {cart.map(item => (
-            <div key={item.id} className="flex justify-between text-sm">
-              <span className="text-zinc-700">{item.quantity}× {item.name}</span>
-              <span className="font-medium text-zinc-900">{sym}{(item.price * item.quantity).toFixed(2)}</span>
+            <div key={item.id} className="flex items-center gap-3 text-sm">
+              <span className="grid h-7 min-w-7 place-items-center rounded-lg bg-brand-50 px-1.5 font-semibold text-brand-700">{item.quantity}×</span>
+              <span className="flex-1 text-zinc-800">{item.name}</span>
+              <span className="font-medium text-zinc-900 tabular-nums">{sym}{(item.price * item.quantity).toFixed(2)}</span>
             </div>
           ))}
         </div>
 
-        <div className="border-t border-zinc-100 pt-3 space-y-1.5">
+        <div className="mt-3 border-t border-dashed border-zinc-200 pt-3 space-y-1.5">
           {restaurant.show_price_breakdown && (taxAmount > 0 || serviceFeeAmount > 0) && (
             <div className="flex justify-between text-sm text-zinc-500">
               <span>Subtotal</span>
@@ -121,13 +136,15 @@ export default function OrderSummary({ restaurant, cart, onClose, onOrderCreated
               <span>{sym}{serviceFeeAmount.toFixed(2)}</span>
             </div>
           )}
-          <div className="flex justify-between font-semibold pt-1 border-t border-zinc-100">
-            <span>Total</span>
-            <span className="text-emerald-700">{sym}{total.toFixed(2)}</span>
+          <div className="flex items-baseline justify-between pt-1">
+            <span className="font-semibold">Total</span>
+            <span className="font-display text-2xl font-semibold text-brand-700">{sym}{total.toFixed(2)}</span>
           </div>
         </div>
+        </div>
+        </Step>
 
-        {/* Order type */}
+        <Step n={2} title="¿Dónde comes?">
         <OrderTypeSelector
           value={orderType}
           onChange={v => { setOrderType(v); setTableError(false) }}
@@ -135,13 +152,15 @@ export default function OrderSummary({ restaurant, cart, onClose, onOrderCreated
           onTableChange={v => { setTableNumber(v); if (v.trim()) setTableError(false) }}
           tableError={tableError}
         />
+        </Step>
+
+        <Step n={3} title="¿Cómo pagas?">
 
         {/* Payment method — single accepted method shows as a fixed row */}
         {methods.length === 1 && (
           <div className="space-y-2">
-            <p className="text-sm font-medium text-zinc-700">Método de pago</p>
-            <div className="flex items-center gap-2 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-3 text-sm text-zinc-700">
-              <span className="text-lg">{METHOD_ICONS[methods[0]]}</span>
+            <div className="card-soft flex items-center gap-3 px-3 py-3 text-sm text-zinc-700">
+              <span className="grid h-10 w-10 place-items-center rounded-xl bg-brand-50 text-brand-700"><Icon name={METHOD_ICONS[methods[0]]} className="h-5 w-5" /></span>
               <div>
                 <p className="font-medium leading-tight">{PAYMENT_METHOD_LABELS[methods[0]]}</p>
                 <p className="text-xs text-zinc-500 leading-tight">{METHOD_DESC[methods[0]]}</p>
@@ -151,7 +170,6 @@ export default function OrderSummary({ restaurant, cart, onClose, onOrderCreated
         )}
         {methods.length > 1 && (
           <div className="space-y-2">
-            <p className="text-sm font-medium text-zinc-700">Método de pago</p>
             <div role="radiogroup" aria-label="Método de pago" className="grid grid-cols-2 gap-2">
               {methods.map(m => (
                 <button
@@ -159,13 +177,17 @@ export default function OrderSummary({ restaurant, cart, onClose, onOrderCreated
                   role="radio"
                   aria-checked={paymentMethod === m}
                   onClick={() => setPaymentMethod(m)}
-                  className={`flex items-center gap-2 rounded-xl border px-3 py-3 text-left text-sm transition-colors ${
+                  className={`relative flex items-center gap-2.5 rounded-2xl border-2 px-3 py-3 text-left text-sm transition ${
                     paymentMethod === m
-                      ? 'border-emerald-500 bg-emerald-50 text-emerald-800'
-                      : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300'
+                      ? 'border-brand-500 bg-white text-zinc-900 shadow-glow'
+                      : 'border-transparent bg-white text-zinc-700 shadow-soft hover:border-zinc-200'
                   }`}
                 >
-                  <span className="text-lg">{METHOD_ICONS[m]}</span>
+                  <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl transition ${paymentMethod === m ? 'text-white' : 'bg-zinc-100 text-zinc-600'}`}
+                    style={paymentMethod === m ? { backgroundImage: 'var(--terracota)' } : undefined}>
+                    <Icon name={METHOD_ICONS[m]} className="h-5 w-5" />
+                  </span>
+                  {paymentMethod === m && <span className="animate-pop absolute -right-1.5 -top-1.5 grid h-5 w-5 place-items-center rounded-full bg-brand-600 text-white ring-2 ring-crema"><Icon name="check" className="h-3 w-3" strokeWidth={3} /></span>}
                   <div>
                     <p className="font-medium leading-tight">{PAYMENT_METHOD_LABELS[m]}</p>
                     <p className="text-xs text-zinc-500 leading-tight">{METHOD_DESC[m]}</p>
@@ -175,14 +197,15 @@ export default function OrderSummary({ restaurant, cart, onClose, onOrderCreated
             </div>
           </div>
         )}
+        </Step>
       </div>
 
-      <div className="px-4 pt-3 border-t border-zinc-100" style={{ paddingBottom: 'max(2rem, calc(1rem + env(safe-area-inset-bottom, 0px)))' }}>
+      <div className="px-4 pt-3 border-t border-zinc-200/70 bg-crema/95 backdrop-blur-md" style={{ paddingBottom: 'max(2rem, calc(1rem + env(safe-area-inset-bottom, 0px)))' }}>
         <Button
           onClick={handleSubmit}
           loading={loading}
           size="lg"
-          className="w-full"
+          className="w-full mx-auto max-w-2xl flex"
         >
           {submitLabel}
         </Button>

@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation'
+import DashShell from '@/components/dashboard/DashShell'
 import { cookies } from 'next/headers'
 import { createServerClient } from '@supabase/ssr'
 import { createServiceClient } from '@/lib/supabase/server'
@@ -36,10 +37,12 @@ export default async function MenuPage() {
   ])
 
   return (
-    <MenuEditor
+    <DashShell>
+      <MenuEditor
       initialCategories={(categories ?? []) as Category[]}
       initialItems={(items ?? []) as MenuItem[]}
       currencySymbol={restaurant.currency_symbol ?? '$'}
     />
+    </DashShell>
   )
 }

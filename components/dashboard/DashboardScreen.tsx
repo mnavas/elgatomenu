@@ -1,10 +1,10 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import Link from 'next/link'
-import { useRouter } from 'next/navigation'
+import Icon from '@/components/ui/Icon'
 import type { Order, Restaurant, StaffProfile } from '@/lib/types'
 import { createClient } from '@/lib/supabase/client'
+import { subscribeAsStaff } from '@/lib/supabase/live'
 import DashboardStats from './DashboardStats'
 import OrderCard from './OrderCard'
 import FraudAlert from './FraudAlert'
@@ -19,7 +19,6 @@ interface Props {
 }
 
 export default function DashboardScreen({ restaurant, initialOrders, profile, menuItemCount }: Props) {
-  const router = useRouter()
   const isAdmin = !profile || profile.is_admin
   const [orders, setOrders] = useState<Order[]>(initialOrders)
   const [newOrderIds, setNewOrderIds] = useState<Set<string>>(new Set())
@@ -27,7 +26,7 @@ export default function DashboardScreen({ restaurant, initialOrders, profile, me
   const policy = restaurant.payment_policy
 
   useEffect(() => {
-    const channel = supabase
+    return subscribeAsStaff(supabase, sb => sb
       .channel('dashboard-orders')
       .on('postgres_changes', {
         event: '*',
@@ -37,6 +36,9 @@ export default function DashboardScreen({ restaurant, initialOrders, profile, me
         if (payload.eventType === 'INSERT') {
           const incoming = payload.new as Order
           setOrders(prev => [incoming, ...prev])
+          // The live event carries only the order row: fetch its dishes too
+          supabase.from('orders').select('*, order_items(*)').eq('id', incoming.id).single()
+            .then(({ data }) => { if (data) setOrders(prev => prev.map(o => o.id === data.id ? { ...o, ...data } : o)) })
           setNewOrderIds(prev => new Set(prev).add(incoming.id))
           setTimeout(() => setNewOrderIds(prev => { const n = new Set(prev); n.delete(incoming.id); return n }), 2000)
         } else if (payload.eventType === 'UPDATE') {
@@ -53,9 +55,7 @@ export default function DashboardScreen({ restaurant, initialOrders, profile, me
           o.id === updated.order_id ? { ...o, receipt: updated as unknown as Order['receipt'] } : o
         ))
       })
-      .subscribe()
-
-    return () => { supabase.removeChannel(channel) }
+    )
   }, [supabase])
 
   const scrollToOrder = useCallback((orderId: string) => {
@@ -75,12 +75,6 @@ export default function DashboardScreen({ restaurant, initialOrders, profile, me
     }
   }
 
-  async function handleLogout() {
-    await supabase.auth.signOut()
-    router.push('/dashboard/login')
-    router.refresh()
-  }
-
   async function handleReject(orderId: string) {
     const res = await fetch(`/api/orders/${orderId}`, {
       method: 'PATCH',
@@ -93,6 +87,11 @@ export default function DashboardScreen({ restaurant, initialOrders, profile, me
     }
   }
 
+  // 0 = staff can act now (a receipt to check, or cash/card to collect); 1 = waiting for the customer to pay
+  const needsStaff = (o: Order) =>
+    o.status === 'receipt_received' || o.status === 'ocr_processing' ||
+    o.payment_method === 'cash' || o.payment_method === 'card' ? 0 : 1
+
   const active = orders.filter(o => o.status !== 'expired' && o.status !== 'completed')
 
   // Upfront: two sections — pending verification (must act before kitchen), then verified (in kitchen)
@@ -102,7 +101,7 @@ export default function DashboardScreen({ restaurant, initialOrders, profile, me
          o.status === 'ocr_processing' ||
          (o.status === 'pending_payment' && o.payment_method === 'cash') ||
          (policy === 'upfront' && o.status === 'pending_payment' && o.payment_method !== 'cash')
-  )
+  ).sort((a, b) => needsStaff(a) - needsStaff(b)) // what staff can act on comes first
 
   const kitchenQueue = policy === 'upfront'
     ? active.filter(o => o.status === 'verified')
@@ -121,78 +120,23 @@ export default function DashboardScreen({ restaurant, initialOrders, profile, me
   )
 
   return (
-    <div className="mx-auto max-w-2xl px-4 py-5 space-y-6">
-      <div className="flex items-center justify-between">
+    <div className="mx-auto max-w-3xl px-4 py-7 space-y-6">
+      <div className="flex items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-zinc-900">{restaurant.name}</h1>
-          <p className="text-sm text-zinc-500">Panel de órdenes</p>
+          <h1 className="font-display text-3xl font-semibold text-zinc-900">Pedidos</h1>
+          <p className="mt-1 flex items-center gap-1.5 text-sm text-zinc-500">
+            <span className="relative flex h-2 w-2"><span className="absolute inset-0 animate-ping rounded-full bg-green-500 opacity-60" /><span className="relative h-2 w-2 rounded-full bg-green-500" /></span>
+            En vivo — los pedidos nuevos aparecen solos
+          </p>
         </div>
-        <div className="flex items-center gap-2">
-          <span className={`rounded-full px-3 py-1 text-xs font-medium ${
-            policy === 'upfront'
-              ? 'bg-amber-100 text-amber-700'
-              : 'bg-emerald-100 text-emerald-700'
-          }`}>
-            {policy === 'upfront' ? '🔒 Pago anticipado' : '🍽️ Pago al final'}
-          </span>
-          {(isAdmin || profile?.can_kitchen) && restaurant.kitchen_enabled && (
-            <Link
-              href="/dashboard/kitchen"
-              className="flex h-8 items-center justify-center gap-1.5 rounded-full bg-zinc-100 px-3 text-xs font-medium text-zinc-600 hover:bg-zinc-200 hover:text-zinc-800"
-              title="Cocina"
-            >
-              👨‍🍳 Cocina
-            </Link>
-          )}
-          {(isAdmin || profile?.can_menu) && (
-            <Link
-              href="/dashboard/menu"
-              className="flex h-8 items-center justify-center gap-1.5 rounded-full bg-zinc-100 px-3 text-xs font-medium text-zinc-600 hover:bg-zinc-200 hover:text-zinc-800"
-              title="Editar carta"
-            >
-              🍽️ Carta
-            </Link>
-          )}
-          {isAdmin && (
-            <Link
-              href="/dashboard/share"
-              className="flex h-8 w-8 items-center justify-center rounded-full bg-zinc-100 text-zinc-500 hover:bg-zinc-200 hover:text-zinc-700"
-              title="Compartir menú (código QR)"
-              aria-label="Compartir menú (código QR)"
-            >
-              📱
-            </Link>
-          )}
-          {isAdmin && (
-            <Link
-              href="/dashboard/users"
-              className="flex h-8 w-8 items-center justify-center rounded-full bg-zinc-100 text-zinc-500 hover:bg-zinc-200 hover:text-zinc-700"
-              title="Usuarios"
-              aria-label="Usuarios"
-            >
-              👥
-            </Link>
-          )}
-          {isAdmin && (
-            <Link
-              href="/dashboard/settings"
-              className="flex h-8 w-8 items-center justify-center rounded-full bg-zinc-100 text-zinc-500 hover:bg-zinc-200 hover:text-zinc-700"
-              title="Configuración"
-              aria-label="Configuración"
-            >
-              ⚙️
-            </Link>
-          )}
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="flex h-8 w-8 items-center justify-center rounded-full bg-zinc-100 text-zinc-500 hover:bg-zinc-200 hover:text-zinc-700"
-            title="Cerrar sesión"
-            aria-label="Cerrar sesión"
-          >
-            ⏻
-          </button>
-        </div>
+        <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ring-1 ${
+          policy === 'upfront'
+            ? 'bg-amber-50 text-amber-800 ring-amber-200'
+            : 'bg-brand-50 text-brand-700 ring-brand-200'
+        }`} title={policy === 'upfront' ? 'Los clientes pagan antes de que se cocine' : 'Los clientes pagan después de comer'}>
+          <Icon name={policy === 'upfront' ? 'lock' : 'clock'} className="h-3.5 w-3.5" />
+          {policy === 'upfront' ? 'Pago anticipado' : 'Pago al final'}
+        </span>
       </div>
 
       {isAdmin && (restaurant.name === 'Mi Restaurante' || menuItemCount === 0) && (
@@ -206,23 +150,27 @@ export default function DashboardScreen({ restaurant, initialOrders, profile, me
       <FraudAlert orders={active} onScrollTo={scrollToOrder} />
 
       {active.length === 0 && (
-        <p className="text-center text-zinc-400 py-10">No hay órdenes activas.</p>
+        <div className="card-soft rise flex flex-col items-center gap-2 py-12 text-center">
+          <span className="grid h-16 w-16 place-items-center rounded-2xl bg-zinc-100 text-zinc-400"><Icon name="bell" className="h-8 w-8" strokeWidth={1.5} /></span>
+          <p className="font-display text-xl font-semibold text-zinc-800">Todo tranquilo</p>
+          <p className="max-w-xs text-sm text-zinc-500">Cuando un cliente pida, el pedido aparece aquí al instante.</p>
+        </div>
       )}
 
       {policy === 'upfront' ? (
         <>
           {verificationQueue.length > 0 && (
             <section className="space-y-3">
-              <h2 className="text-sm font-semibold text-zinc-500 uppercase tracking-wide">
-                Pendientes de verificación
+              <h2 className="flex items-center gap-2 font-display text-xl font-semibold text-zinc-900">
+                Por cobrar o verificar <span className="rounded-full bg-amber-100 px-2 py-0.5 font-sans text-xs font-bold text-amber-800">{verificationQueue.length}</span>
               </h2>
               {verificationQueue.map(renderCard)}
             </section>
           )}
           {kitchenQueue.length > 0 && (
             <section className="space-y-3">
-              <h2 className="text-sm font-semibold text-zinc-500 uppercase tracking-wide">
-                En cocina
+              <h2 className="flex items-center gap-2 font-display text-xl font-semibold text-zinc-900">
+                En cocina <span className="rounded-full bg-green-100 px-2 py-0.5 font-sans text-xs font-bold text-green-800">{kitchenQueue.length}</span>
               </h2>
               {kitchenQueue.map(renderCard)}
             </section>
@@ -232,8 +180,8 @@ export default function DashboardScreen({ restaurant, initialOrders, profile, me
         /* at_end: single list, all active. Badges show per-card payment status. */
         kitchenQueue.length > 0 && (
           <section className="space-y-3">
-            <h2 className="text-sm font-semibold text-zinc-500 uppercase tracking-wide">
-              Órdenes activas
+            <h2 className="font-display text-xl font-semibold text-zinc-900">
+              Pedidos activos
             </h2>
             {kitchenQueue.map(renderCard)}
           </section>

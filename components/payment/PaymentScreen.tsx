@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState, useCallback } from 'react'
+import Link from 'next/link'
 import type { Restaurant, Order } from '@/lib/types'
 import { createClient } from '@/lib/supabase/client'
 import DeUnaQR from './DeUnaQR'
@@ -11,6 +12,7 @@ import CardPayment from './CardPayment'
 import AmountCopy from './AmountCopy'
 import ReceiptUpload from './ReceiptUpload'
 import OrderStatusTimeline from './OrderStatusTimeline'
+import Icon from '@/components/ui/Icon'
 
 interface Props {
   restaurant: Restaurant
@@ -60,6 +62,20 @@ export default function PaymentScreen({ restaurant, order: initialOrder }: Props
     return () => { supabase.removeChannel(channel) }
   }, [order.id, supabase])
 
+  // Fallback to live updates: check the order every few seconds until it's settled
+  useEffect(() => {
+    if (['rejected', 'expired', 'completed'].includes(order.status)) return
+    const iv = setInterval(async () => {
+      try {
+        const res = await fetch(`/api/orders/${order.id}`, { cache: 'no-store' })
+        if (!res.ok) return
+        const fresh = await res.json() as Partial<Order>
+        if (fresh.status && fresh.status !== order.status) setOrder(prev => ({ ...prev, ...fresh }))
+      } catch { /* offline for a moment: try again next tick */ }
+    }, 4000)
+    return () => clearInterval(iv)
+  }, [order.id, order.status])
+
   const handleReceiptSubmitted = useCallback(() => setSubmitted(true), [])
 
   const expired = !isInPersonPayment && (order.status === 'expired' || (timeLeft !== null && timeLeft === 0 && !submitted))
@@ -68,31 +84,47 @@ export default function PaymentScreen({ restaurant, order: initialOrder }: Props
   if (expired) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-4 p-6 text-center">
-        <span className="text-5xl">⏰</span>
-        <h1 className="text-xl font-bold text-zinc-900">El tiempo se agotó</h1>
+        <span className="grid h-20 w-20 place-items-center rounded-3xl bg-white text-5xl shadow-soft animate-pop">⏰</span>
+        <h1 className="font-display text-2xl font-semibold text-zinc-900">El tiempo se agotó</h1>
         <p className="text-zinc-500 max-w-xs">No recibimos tu comprobante de pago antes de que expirara el pedido. Vuelve al menú para hacer un nuevo pedido.</p>
-        <a
+        <Link
           href="/"
-          className="rounded-xl bg-emerald-600 px-6 py-3 text-sm font-medium text-white hover:bg-emerald-700"
+          className="btn-brand rounded-2xl px-6 py-3 text-sm"
         >
           Volver al menú y pedir de nuevo
-        </a>
+        </Link>
       </div>
     )
   }
 
-  const isVerifiedOrRejected = order.status === 'verified' || order.status === 'rejected'
+  const isVerifiedOrRejected = order.status === 'verified' || order.status === 'rejected' || order.status === 'completed'
 
   return (
-    <div className="mx-auto max-w-md space-y-5 px-4 py-6">
-      <div className="text-center">
-        <h1 className="text-lg font-bold text-zinc-900">{restaurant.name}</h1>
-        <p className="text-sm text-zinc-500">Pedido #{order.order_number}</p>
-      </div>
+    <div className="mx-auto max-w-md pb-10">
+      <header className="stage px-5 pt-6 pb-8 sm:rounded-b-[2rem]">
+        <div className="stage-glow -top-16 -right-10 h-48 w-48 bg-brand-500/40" />
+        <Link href="/" className="inline-flex items-center gap-0.5 text-sm text-white/60 hover:text-white"><Icon name="back" className="h-4 w-4" />{restaurant.name}</Link>
+        <div className="mt-3 flex items-end justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-saffron/90">Tu pedido</p>
+            <h1 className="font-display text-4xl font-semibold leading-none">#{order.order_number}</h1>
+            <p className="mt-1.5 text-sm text-white/65">
+              {order.order_type === 'mesa' ? `Mesa ${order.table_number ?? ''}` : 'Para llevar'} · {sym}{Number(order.total).toFixed(2)}
+            </p>
+          </div>
+          {!isInPersonPayment && timeLeft !== null && !submitted && (
+            <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold tabular-nums ring-1 ${warnExpiry ? 'bg-amber-400 text-cafe ring-amber-300 animate-pulse' : 'bg-white/10 text-white ring-white/15'}`}
+              title="Tiempo para enviar tu comprobante">
+              <Icon name="clock" className="h-4 w-4" />{Math.floor(timeLeft / 60)}:{String(timeLeft % 60).padStart(2, '0')}
+            </span>
+          )}
+        </div>
+      </header>
 
+      <div className="space-y-5 px-4 -mt-4 relative">
       {warnExpiry && (
-        <div className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-700 text-center border border-amber-200">
-          ⚠️ El pedido expira en {Math.floor(timeLeft! / 60)}:{String(timeLeft! % 60).padStart(2, '0')}
+        <div className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-800 text-center border border-amber-200 shadow-soft">
+          Te quedan menos de 2 minutos para enviar el comprobante.
         </div>
       )}
 
@@ -135,6 +167,7 @@ export default function PaymentScreen({ restaurant, order: initialOrder }: Props
       {(submitted || order.status !== 'pending_payment') && (
         <OrderStatusTimeline order={order} />
       )}
+      </div>
     </div>
   )
 }

@@ -87,12 +87,12 @@ export default function UserManagement({ initialStaff }: Props) {
     <div className="max-w-2xl mx-auto px-4 py-8 space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-bold text-zinc-900">Usuarios</h1>
-          <p className="text-sm text-zinc-500 mt-0.5">Acceso al sistema para tu equipo</p>
+          <h1 className="font-display text-3xl font-semibold text-zinc-900">Equipo</h1>
+          <p className="text-sm text-zinc-500 mt-1">Quién puede entrar y qué puede ver cada persona.</p>
         </div>
         <button
           onClick={() => { setShowAdd(!showAdd); setError('') }}
-          className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
+          className="rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
         >
           + Añadir usuario
         </button>
@@ -102,8 +102,8 @@ export default function UserManagement({ initialStaff }: Props) {
 
       {/* Add form */}
       {showAdd && (
-        <div className="rounded-2xl border-2 border-emerald-200 bg-emerald-50 p-5 space-y-4">
-          <h2 className="text-sm font-semibold text-emerald-800">Nuevo usuario</h2>
+        <div className="rounded-2xl border-2 border-brand-200 bg-brand-50 p-5 space-y-4">
+          <h2 className="text-sm font-semibold text-brand-800">Nuevo usuario</h2>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Nombre" value={addForm.name} onChange={v => setAdd('name', v)} placeholder="Ej: Juan" />
             <Field label="Email *" value={addForm.email} onChange={v => setAdd('email', v)} placeholder="juan@restaurante.com" />
@@ -115,7 +115,7 @@ export default function UserManagement({ initialStaff }: Props) {
               value={addForm.password}
               onChange={e => setAdd('password', e.target.value)}
               placeholder="Mínimo 6 caracteres"
-              className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
             />
           </div>
           <div>
@@ -136,7 +136,7 @@ export default function UserManagement({ initialStaff }: Props) {
             <button
               onClick={handleAdd}
               disabled={loading === 'add'}
-              className="flex-1 rounded-xl bg-emerald-600 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+              className="flex-1 rounded-xl bg-brand-600 py-2.5 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
             >
               {loading === 'add' ? 'Creando…' : 'Crear usuario'}
             </button>
@@ -253,7 +253,7 @@ function StaffCard({
             <button
               onClick={() => onSave(editRoles)}
               disabled={isLoading}
-              className="flex-1 rounded-xl bg-emerald-600 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+              className="flex-1 rounded-xl bg-brand-600 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
             >
               {isLoading ? 'Guardando…' : 'Guardar'}
             </button>
@@ -272,7 +272,7 @@ function StaffCard({
 function RoleCheckbox({ label, desc, checked, onChange }: { label: string; desc: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
     <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-zinc-200 p-3 hover:bg-zinc-50">
-      <span className={`mt-0.5 flex h-4 w-4 flex-shrink-0 items-center justify-center rounded border-2 ${checked ? 'border-emerald-500 bg-emerald-500' : 'border-zinc-300'}`}>
+      <span className={`mt-0.5 flex h-4 w-4 flex-shrink-0 items-center justify-center rounded border-2 ${checked ? 'border-brand-500 bg-brand-500' : 'border-zinc-300'}`}>
         {checked && <span className="text-xs font-bold text-white">✓</span>}
       </span>
       <span onClick={() => onChange(!checked)} className="flex-1 select-none">
@@ -293,7 +293,7 @@ function Field({ label, value, onChange, placeholder }: { label: string; value: 
         value={value}
         onChange={e => onChange(e.target.value)}
         placeholder={placeholder}
-        className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+        className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
       />
     </div>
   )
