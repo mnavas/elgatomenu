@@ -1,5 +1,6 @@
 'use client'
 
+import { uuid } from '@/lib/browser'
 import { useEffect, useState } from 'react'
 
 export type ToastMessage = { id: string; text: string; type?: 'success' | 'error' }
@@ -15,7 +16,7 @@ export function ToastProvider() {
 
   useEffect(() => {
     _show = (msg) => {
-      const id = crypto.randomUUID()
+      const id = uuid()
       setToasts(t => [...t, { ...msg, id }])
       setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), 3000)
     }

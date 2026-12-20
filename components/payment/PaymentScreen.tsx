@@ -30,13 +30,6 @@ export default function PaymentScreen({ restaurant, order: initialOrder }: Props
   // Cash and card are both in-person payments: no receipt, no countdown
   const isInPersonPayment = order.payment_method === 'cash' || order.payment_method === 'card'
 
-  // Auto-copy amount to clipboard for digital payment methods
-  useEffect(() => {
-    if (!isInPersonPayment) {
-      navigator.clipboard.writeText(order.total.toFixed(2)).catch(() => {})
-    }
-  }, [order.total, isInPersonPayment])
-
   useEffect(() => {
     if (isInPersonPayment) return // in-person orders don't show a countdown
     const expiresAt = new Date(order.expires_at).getTime()

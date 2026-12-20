@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* eslint-disable @typescript-eslint/no-require-imports -- plain Node script, run without a build step */
 /**
  * Generates Supabase-compatible anon and service_role JWT keys
  * from the JWT_SECRET in .env, then writes them back to .env.

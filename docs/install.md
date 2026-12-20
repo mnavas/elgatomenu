@@ -76,6 +76,9 @@ After answering, the wizard:
 
 When it finishes you will see something like:
 
+If a port is already taken by another app on this computer, the wizard says so and uses
+the next free one (for example 3002 instead of 3000). The links below then show that port.
+
 ```
 ✓ ElGatoMenu started.
 

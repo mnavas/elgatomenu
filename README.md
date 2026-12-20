@@ -55,6 +55,7 @@ The wizard asks three questions (your network URL, restaurant name, and owner em
 - **Real-time dashboard** — new orders appear instantly with their dishes; see the receipt photo, verify or reject with one click
 - **Kitchen board** — a dark, big-type screen for a kitchen tablet; paid orders arrive live, oldest first, with a wait timer
 - **Live order status for customers** — their page moves from "paid" to "ready" by itself
+- **Phone app support** — a small customer API (`/api/app/*`) for the ElGatoMenu phone app: scan the QR to add the restaurant, then order, pay and track
 - **QR codes** — print one for the whole room or one per table; a table's own code fills in the table number at checkout
 - **Menu editor** — add/edit/delete categories and dishes, upload photos, toggle availability instantly
 - **Settings** — restaurant info, payment methods and account details, tax rate, service charge
@@ -63,11 +64,34 @@ The wizard asks three questions (your network URL, restaurant name, and owner em
 
 ## Ports
 
-| Port | Service | Access |
+| Port (default) | Service | Access |
 |---|---|---|
 | 3000 | ElGatoMenu app | Share with customers |
 | 3001 | Supabase Studio (admin panel) | Keep private |
-| 8000 | Supabase API | Used internally |
+| 8000 | Supabase API | Phones and browsers on your Wi-Fi |
+
+The installer picks the next free port when one is taken by another app, and saves the
+choice in `.env` (`WEB_PORT`, `API_PORT`, `STUDIO_PORT`). When the app starts, its log
+prints the two links people need: this computer, and the address phones use.
+
+---
+
+## ElGatoMenu app for phones
+
+The phone app is optional: the table QR opens the menu in any phone browser, and a
+customer can order, pay and follow the order there without installing anything. Regulars
+can also use the ElGatoMenu phone app. They scan the restaurant's QR code
+(the same code that opens the web menu), and the restaurant is saved in the app: they order,
+pay and follow the order from there, and can add several restaurants. The app talks only to
+this server, through the customer API described in [docs/app-api.md](docs/app-api.md); it
+needs ElGatoMenu 0.3.0 or later.
+
+<p>
+<img src="docs/screenshots/app-restaurants.png" width="200" alt="Phone app: saved restaurants">
+<img src="docs/screenshots/app-menu.png" width="200" alt="Phone app: menu">
+<img src="docs/screenshots/app-pay.png" width="200" alt="Phone app: paying by transfer">
+<img src="docs/screenshots/app-ready.png" width="200" alt="Phone app: order ready">
+</p>
 
 ---
 

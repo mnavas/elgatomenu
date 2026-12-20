@@ -1,5 +1,6 @@
 'use client'
 
+import { copyText } from '@/lib/browser'
 import { useEffect, useState } from 'react'
 import Icon from '@/components/ui/Icon'
 
@@ -11,16 +12,14 @@ export default function AmountCopy({ total, currencySymbol }: { total: number; c
   const [copied, setCopied] = useState<'no' | 'auto' | 'tap'>('no')
 
   useEffect(() => {
-    navigator.clipboard?.writeText(total.toFixed(2)).then(() => setCopied('auto')).catch(() => {})
+    copyText(total.toFixed(2)).then(ok => { if (ok) setCopied('auto') })
   }, [total])
 
   async function handleCopy() {
-    try {
-      await navigator.clipboard.writeText(total.toFixed(2))
+    // Blocked: the amount stays selectable by hand
+    if (await copyText(total.toFixed(2))) {
       setCopied('tap')
       setTimeout(() => setCopied('auto'), 2000)
-    } catch {
-      // Clipboard blocked: the amount stays selectable
     }
   }
 

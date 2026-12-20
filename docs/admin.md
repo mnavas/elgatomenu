@@ -166,11 +166,34 @@ The app is briefly unavailable during the restart step (usually under 30 seconds
 
 ## Ports and network
 
-| Port | Service | Who accesses it |
-|---|---|---|
-| 3000 | ElGatoMenu app | Customers and staff — share this URL |
-| 3001 | Supabase Studio | You only — do NOT share publicly |
-| 8000 | Supabase API | Used internally by the app |
+| Port (default) | Setting in `.env` | Service | Who accesses it |
+|---|---|---|---|
+| 3000 | `WEB_PORT` | ElGatoMenu app | Customers and staff — share this URL |
+| 8000 | `API_PORT` | Supabase API | Browsers and phones on your Wi-Fi (live updates, photos). Not the internet |
+| 3001 | `STUDIO_PORT` | Supabase Studio | You only — do NOT share publicly |
+
+`./elgatomenu install` checks each port first. If another app on the computer already uses
+one (QuizBuilder, GameTable…), it takes the next free port and saves it in `.env`. The links
+it prints, and `./elgatomenu start`, always show the ports in use.
+
+To change a port later, edit the setting in `.env`. For `WEB_PORT` or `API_PORT`, also change
+the port in `NEXT_PUBLIC_APP_URL`, `SITE_URL` and `NEXT_PUBLIC_SUPABASE_URL`, then rebuild
+(see [Change the app URL](#change-the-app-url)).
+
+### The startup message
+
+When the app container starts, its log shows both links:
+
+```
+  ElGatoMenu is ready
+  On this computer:  http://localhost:3000/dashboard
+  On your network:   http://192.168.1.50:3000   (phones, tablets, the menu QR)
+```
+
+The network address comes from `HOST_LAN_IP` in `.env` (the container can't see it by
+itself). `./elgatomenu update` fills it in for installs made before 0.3.0. `docker compose
+up -d` with nothing changed keeps the running container, so the message doesn't print
+again; `./elgatomenu start` or `docker compose logs elgatomenu` show the links any time.
 
 ### Supabase Studio (port 3001)
 
@@ -196,7 +219,8 @@ Only the owner can create accounts: from **Equipo** in the dashboard, or with `.
 
 For most restaurants with a local WiFi setup, nothing extra is needed. If your server is accessible from the internet:
 - Expose port 3000 only if needed
-- Never expose ports 3001 or 8000
+- Never expose port 3001 (Studio) to the internet
+- Port 8000 must be reachable on your Wi-Fi (phones load photos and live updates from it), but not from the internet
 - Use a reverse proxy (nginx, Caddy) with HTTPS for public access
 
 ---
@@ -235,6 +259,23 @@ If everything is stopped:
 3. Confirm the customer's phone is on **the same WiFi** as the server computer
 4. Try opening the URL from the server computer itself — if that works but phones can't, it's a network issue
 5. Check if the router blocks device-to-device traffic ("AP isolation" or "client isolation") — disable it if so
+6. Check the computer's firewall. On Ubuntu: `sudo ufw status`; if it's active, allow the app and API ports, e.g. `sudo ufw allow 3000/tcp` and `sudo ufw allow 8000/tcp`
+
+---
+
+### A receipt says "Procesando" for a long time
+
+Reading a receipt photo (OCR) takes a few seconds. If it can't finish within 90 seconds,
+the order goes back to **Por verificar** so staff can check the photo by eye; nothing waits
+forever. The Spanish reading data ships with the app, so OCR works without internet.
+
+---
+
+### Uploading a photo fails ("Upload failed")
+
+Installs from before 0.3.0 couldn't store any file: receipt photos, dish photos, payment
+QR images. Run `./elgatomenu update`. It applies `006_storage_roles.sql`, which gives the
+storage service the database permissions it was missing.
 
 ---
 

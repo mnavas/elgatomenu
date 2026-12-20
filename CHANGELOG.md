@@ -1,5 +1,61 @@
 # Changelog
 
+## 0.3.0 — 2026-12-20
+
+ElGatoMenu installed from a clean copy with `./elgatomenu install` (in isolation, with its
+own database) and run end to end for the first time: the owner signing in from another device, customers ordering from a phone browser
+and from the phone app, staff confirming payments, the kitchen marking orders ready. It
+turned up several things that had never worked outside the developer's computer.
+
+### New
+- **Phone app support.** A small customer API under `/api/app` (menu, place an order, follow
+  it, send the receipt) for the ElGatoMenu phone app. The app adds a restaurant by scanning
+  the same QR code that opens the web menu; a table's own code fills in the table number.
+  See [docs/app-api.md](docs/app-api.md).
+- **Ports that don't collide.** If another app already uses port 3000, 8000, 3001 or 8443, the
+  installer takes the next free one and saves it in `.env` (`WEB_PORT`, `API_PORT`,
+  `STUDIO_PORT`, `API_HTTPS_PORT`).
+- **The startup log prints both links**: this computer, and the address phones on the Wi-Fi
+  use (`HOST_LAN_IP` in `.env`; `./elgatomenu update` fills it in on older installs).
+
+### Fixed
+- **Pages crashed on every device except the server computer.** Phones and other computers
+  open ElGatoMenu over plain `http://192.168…`, where browsers leave out
+  `crypto.randomUUID` and the clipboard. Calling them crashed:
+  - every toast. A wrong password left "Entrar" spinning forever, with no message.
+  - the customer session.
+  - the payment page's auto-copy.
+
+  Both now have fallbacks that work on http (`lib/browser.ts`).
+- **No file could be uploaded**: receipt photos, dish photos, payment QR images. The storage
+  service's database role couldn't take on the caller's role and couldn't see its own
+  tables. New migration `006_storage_roles.sql` (applied by `./elgatomenu update`). The
+  private `receipts` bucket is also created on first use; nothing created it before.
+- **Receipts stayed "Procesando" forever.** The OCR worker file was missing from the
+  production build, so reading a receipt hung. OCR is now packaged correctly, carries its
+  Spanish data (no internet needed), and gives up after 90 seconds so staff can check the
+  photo by eye.
+- **Docker builds used this computer's `node_modules` and copied `.env` (with secrets) into
+  the build.** A `.dockerignore` keeps them out; the browser's Supabase address and key now
+  come in as build arguments from `.env`.
+- Fonts are bundled (`@fontsource`) instead of downloaded from Google during the build.
+- The installer warned "Supabase did not become ready in time" on every install. Its check
+  didn't send the API key.
+- Supabase Studio couldn't open any table (its `meta` service was missing) and always showed
+  "unhealthy".
+- `.env` was written with the restaurant name and owner email twice; it's now readable only
+  by you (`0600`).
+- OCR was called on the public network address from inside the container; it now uses the
+  loopback address.
+- The web app container has a health check (`/api/health`).
+- Restaurant settings changed directly in Supabase Studio now show up within 30 seconds
+  (they waited for a restart); saving in **Ajustes** still applies at once.
+
+### Updating
+Run `./elgatomenu update`. It rebuilds the app, saves your network address for the startup
+links, and applies the new database migration. Photos uploaded before the update didn't
+exist (uploads failed), so there's nothing to migrate.
+
 ## 0.2.1 — 2026-12-18
 
 ### Fixed

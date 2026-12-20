@@ -1,5 +1,3 @@
-version: "3.8"
-
 # ElGatoMenu — full self-hosted stack
 # Requires: .env (copy from .env.example, then run scripts/generate-keys.sh)
 # Start: docker compose up -d
@@ -182,8 +180,9 @@ services:
     networks:
       - elgatomenu
     ports:
-      - "8000:8000"   # Supabase API (used by Next.js as SUPABASE_URL)
-      - "8443:8443"   # Supabase API (HTTPS, needs cert)
+      # Ports are set in .env so ElGatoMenu can run next to other apps
+      - "${API_PORT:-8000}:8000"         # Supabase API (phones and browsers call it)
+      - "${API_HTTPS_PORT:-8443}:8443"   # Supabase API (HTTPS, needs cert)
     depends_on:
       db:
         condition: service_healthy
@@ -213,11 +212,15 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL}
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: ${ANON_KEY}
+        NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL}
     restart: unless-stopped
     networks:
       - elgatomenu
     ports:
-      - "3000:3000"
+      - "${WEB_PORT:-3000}:3000"
     depends_on:
       kong:
         condition: service_healthy
@@ -228,9 +231,32 @@ services:
       SUPABASE_SERVICE_ROLE_KEY: ${SERVICE_ROLE_KEY}
       NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL}
       OCR_INTERNAL_SECRET: ${OCR_INTERNAL_SECRET}
+      # For the startup message: the container only sees its Docker address, so
+      # the computer's network address and published port come from .env.
+      HOST_LAN_IP: ${HOST_LAN_IP:-}
+      PUBLIC_PORT: ${WEB_PORT:-3000}
 
   # ─────────────────────────────────────────────
-  # Supabase Studio — optional admin UI (port 3001)
+  # postgres-meta — lets Studio browse tables (Studio can't open without it)
+  # ─────────────────────────────────────────────
+  meta:
+    image: supabase/postgres-meta:v0.83.2
+    restart: unless-stopped
+    networks:
+      - elgatomenu
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PG_META_PORT: 8080
+      PG_META_DB_HOST: db
+      PG_META_DB_PORT: 5432
+      PG_META_DB_NAME: postgres
+      PG_META_DB_USER: supabase_admin
+      PG_META_DB_PASSWORD: ${POSTGRES_PASSWORD}
+
+  # ─────────────────────────────────────────────
+  # Supabase Studio — optional admin UI (port 3001, STUDIO_PORT in .env)
   # Remove this service if you don't need the dashboard
   # ─────────────────────────────────────────────
   studio:
@@ -239,16 +265,19 @@ services:
     networks:
       - elgatomenu
     ports:
-      - "3001:3000"
+      - "${STUDIO_PORT:-3001}:3000"
     depends_on:
       kong:
         condition: service_healthy
     environment:
       SUPABASE_URL: http://kong:8000
-      SUPABASE_PUBLIC_URL: http://localhost:8000
+      SUPABASE_PUBLIC_URL: http://localhost:${API_PORT:-8000}
       SUPABASE_ANON_KEY: ${ANON_KEY}
       SUPABASE_SERVICE_KEY: ${SERVICE_ROLE_KEY}
       STUDIO_PG_META_URL: http://meta:8080
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       DEFAULT_ORGANIZATION_NAME: ElGatoMenu
       DEFAULT_PROJECT_NAME: elgatomenu
+      # Studio is a Next.js server: it binds to $HOSTNAME (the container id) unless
+      # told otherwise, and its own health check on 127.0.0.1 then fails.
+      HOSTNAME: "0.0.0.0"

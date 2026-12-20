@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import QRCode from 'qrcode'
 import { showToast } from '@/components/ui/Toast'
+import { copyText } from '@/lib/browser'
 import CatMark from '@/components/ui/CatMark'
 import Icon from '@/components/ui/Icon'
 
@@ -36,12 +37,8 @@ export default function ShareMenu({ restaurantName, appUrl }: Props) {
   }, [url])
 
   async function copyUrl() {
-    try {
-      await navigator.clipboard.writeText(url)
-      showToast({ text: 'Enlace copiado', type: 'success' })
-    } catch {
-      showToast({ text: 'No se pudo copiar. Copia el enlace manualmente.', type: 'error' })
-    }
+    if (await copyText(url)) showToast({ text: 'Enlace copiado', type: 'success' })
+    else showToast({ text: 'No se pudo copiar. Copia el enlace manualmente.', type: 'error' })
   }
 
   return (

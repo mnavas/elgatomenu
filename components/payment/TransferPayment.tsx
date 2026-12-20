@@ -1,5 +1,6 @@
 'use client'
 
+import { copyText } from '@/lib/browser'
 import { useState } from 'react'
 import type { Restaurant } from '@/lib/types'
 import Icon from '@/components/ui/Icon'
@@ -63,7 +64,7 @@ export default function TransferPayment({ restaurant, total }: Props) {
 function CopyButton({ text, label }: { text: string; label: string }) {
   const [state, setState] = useState<'idle' | 'ok' | 'fail'>('idle')
   async function copy() {
-    try { await navigator.clipboard.writeText(text); setState('ok') } catch { setState('fail') }
+    setState((await copyText(text)) ? 'ok' : 'fail')
     setTimeout(() => setState('idle'), 2000)
   }
   return (

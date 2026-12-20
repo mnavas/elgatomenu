@@ -1,5 +1,6 @@
 import { createServiceClient } from '@/lib/supabase/server'
 import { getSessionIdFromCookie } from '@/lib/session'
+import { ensureReceiptsBucket } from '@/lib/customer/receiptsBucket'
 import { NextRequest } from 'next/server'
 
 export async function POST(req: NextRequest) {
@@ -31,6 +32,7 @@ export async function POST(req: NextRequest) {
   }
 
   const imageBuffer = await image.arrayBuffer()
+  await ensureReceiptsBucket(supabase).catch(() => {})
   const stagingPath = `receipts/staging/${order.id}/${Date.now()}.jpg`
   const { error: uploadErr } = await supabase.storage
     .from('receipts')

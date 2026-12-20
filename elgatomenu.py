@@ -15,6 +15,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from urllib.parse import urlparse
 
 # ── Platform ──────────────────────────────────────────────────────────────────
 
@@ -214,6 +215,23 @@ def get_local_ips():
     # real but no phone or other computer can open.
     return sorted(ip for ip in ips if not ip.startswith("127."))
 
+def port_free(port: int) -> bool:
+    """True if nothing on this computer is listening on the port."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.settimeout(0.3)
+        return s.connect_ex(("127.0.0.1", port)) != 0
+
+
+def pick_port(name: str, default: int, taken=()) -> int:
+    """The default port, or the next free one if another app (QuizBuilder,
+    GameTable…) already uses it."""
+    port = default
+    while port in taken or not port_free(port):
+        port += 1
+    if port != default:
+        warn(f"Port {default} is in use by another app; {name} will use {bold(str(port))}.")
+    return port
+
 # ── .env helpers ──────────────────────────────────────────────────────────────
 
 def _env_file():
@@ -227,17 +245,19 @@ def _check_installed():
 
 def _print_urls(app_url=None):
     """Both links, every time: this computer, and the address phones on the network use."""
+    web_port = _read_env_value("WEB_PORT") or "3000"
+    studio_port = _read_env_value("STUDIO_PORT") or "3001"
     if not app_url:
         ips = get_local_ips()
-        app_url = f"http://{ips[0]}:3000" if ips else None
+        app_url = f"http://{ips[0]}:{web_port}" if ips else None
     print()
-    print("  On this computer:  " + bold(cyan("http://localhost:3000/dashboard")) + "   staff dashboard")
+    print("  On this computer:  " + bold(cyan(f"http://localhost:{web_port}/dashboard")) + "   staff dashboard")
     if app_url and "localhost" not in app_url:
         print("  On your network:   " + bold(cyan(app_url)) + "   phones, tablets, the menu QR")
         print("                     " + cyan(app_url.rstrip("/") + "/dashboard") + "   dashboard from another device")
     else:
         print("  On your network:   " + yellow("not set") + f" — run {bold(_cmd() + ' hostname')} so phones can open the menu")
-    print("  Database admin:    " + cyan("http://localhost:3001"))
+    print("  Database admin:    " + cyan(f"http://localhost:{studio_port}"))
     print()
 
 def _read_env_value(key: str) -> str:
@@ -249,18 +269,25 @@ def _read_env_value(key: str) -> str:
             return line[len(key) + 1:].strip()
     return ""
 
+def _local_api_url() -> str:
+    """The Supabase API as this computer reaches it (the CLI runs here, so
+    localhost always works, even if the network address has changed)."""
+    return f"http://localhost:{_read_env_value('API_PORT') or '8000'}"
+
 # ── Commands ──────────────────────────────────────────────────────────────────
 
 def _wait_for_supabase(max_wait=120):
     """Poll GoTrue health endpoint until Supabase is ready."""
     import urllib.request
     import urllib.error
-    app_url = _read_env_value("NEXT_PUBLIC_SUPABASE_URL") or "http://localhost:8000"
-    health_url = f"{app_url}/auth/v1/health"
+    health_url = f"{_local_api_url()}/auth/v1/health"
     info(f"Waiting for Supabase to be ready…")
+    # The gateway answers 401 without the public key, which looked like "not ready"
+    anon = _read_env_value("ANON_KEY")
+    req = urllib.request.Request(health_url, headers={"apikey": anon} if anon else {})
     for _ in range(max_wait // 3):
         try:
-            urllib.request.urlopen(health_url, timeout=2)
+            urllib.request.urlopen(req, timeout=2)
             ok("Supabase is ready.")
             return
         except Exception:
@@ -352,8 +379,7 @@ def cmd_add_owner():
     password = ask_password()
 
     service_key = _read_env_value("SERVICE_ROLE_KEY") or _read_env_value("SUPABASE_SERVICE_ROLE_KEY")
-    supa_url    = _read_env_value("NEXT_PUBLIC_SUPABASE_URL") or "http://localhost:8000"
-    api_url     = f"{supa_url}/auth/v1/admin/users"
+    api_url     = f"{_local_api_url()}/auth/v1/admin/users"
 
     payload = json.dumps({"email": email, "password": password, "email_confirm": True}).encode()
     req = urllib.request.Request(
@@ -389,7 +415,7 @@ def cmd_reset_password():
     password = ask_password("New password (min 6 chars)")
 
     service_key = _read_env_value("SERVICE_ROLE_KEY") or _read_env_value("SUPABASE_SERVICE_ROLE_KEY")
-    supa_url    = _read_env_value("NEXT_PUBLIC_SUPABASE_URL") or "http://localhost:8000"
+    supa_url    = _local_api_url()
     headers     = {
         "Content-Type": "application/json",
         "Authorization": f"Bearer {service_key}",
@@ -443,10 +469,16 @@ def cmd_install():
         err(".env.example not found. Make sure you're in the ElGatoMenu folder.")
         sys.exit(1)
 
+    web_port    = pick_port("the app", 3000)
+    api_port    = pick_port("the Supabase API", 8000, taken=(web_port,))
+    studio_port = pick_port("Supabase Studio", 3001, taken=(web_port, api_port))
+    https_port  = pick_port("the HTTPS API", 8443, taken=(web_port, api_port, studio_port))
+
     step(2, "App URL")
     print(f"  {dim('This is the address customers will use to access ElGatoMenu.')}")
+    print(f"  {dim('Pick your network address so phones can open the menu and the app.')}")
     ips = get_local_ips()
-    url_options = [f"http://{ip}:3000" for ip in ips] + ["http://localhost:3000", "Enter manually"]
+    url_options = [f"http://{ip}:{web_port}" for ip in ips] + [f"http://localhost:{web_port}", "Enter manually"]
     idx = pick("Select the app URL:", url_options)
     if url_options[idx] == "Enter manually":
         app_url = ask("App URL").rstrip("/")
@@ -468,6 +500,9 @@ def cmd_install():
     owner_password = ask_password()
 
     print()
+    parsed = urlparse(app_url)
+    supa_url = f"{parsed.scheme or 'http'}://{parsed.hostname or 'localhost'}:{api_port}"
+
     step(5, "Generating secrets…")
     postgres_password = secrets.token_urlsafe(20)
     jwt_secret        = secrets.token_hex(32)
@@ -491,12 +526,27 @@ def cmd_install():
         .replace("\nANON_KEY=",         f"\nANON_KEY={anon_key}")
         .replace("\nSERVICE_ROLE_KEY=", f"\nSERVICE_ROLE_KEY={service_key}")
         .replace("http://localhost:3000", app_url)
-        # NEXT_PUBLIC_SUPABASE_URL must be reachable from the browser, so use
-        # the same host as app_url but on port 8000 (Kong's public port).
-        .replace("http://localhost:8000", app_url.replace(":3000", ":8000"))
+        # NEXT_PUBLIC_SUPABASE_URL must be reachable from the browser (and phones),
+        # so use the same host as app_url on Kong's public port.
+        .replace("http://localhost:8000", supa_url)
     )
-    env_content += f"\nRESTAURANT_NAME={restaurant_name}\nOWNER_EMAIL={owner_email}\n"
+    # Fill in the blank lines in place (appending them again left two copies)
+    env_content = re.sub(r"(?m)^RESTAURANT_NAME=$", lambda _: f"RESTAURANT_NAME={restaurant_name}", env_content)
+    env_content = re.sub(r"(?m)^OWNER_EMAIL=$", lambda _: f"OWNER_EMAIL={owner_email}", env_content)
+    if not env_content.endswith("\n"):
+        env_content += "\n"
+    host = urlparse(app_url).hostname or ""
+    lan_ip = host if re.match(r"^\d+\.\d+\.\d+\.\d+$", host) and not host.startswith("127.") else ""
+    env_content += (
+        "\n# --- Ports and network address (set by ./elgatomenu install) ---\n"
+        f"WEB_PORT={web_port}\nAPI_PORT={api_port}\nSTUDIO_PORT={studio_port}\nAPI_HTTPS_PORT={https_port}\n"
+        f"HOST_LAN_IP={lan_ip}\n"
+    )
     env_file.write_text(env_content)
+    try:
+        os.chmod(env_file, 0o600)   # secrets: readable by you only
+    except OSError:
+        pass
     ok(".env saved.")
 
     kong_template = HERE / "docker" / "kong.yml.template"
@@ -534,8 +584,7 @@ def cmd_install():
     owner_created = False
     try:
         import urllib.request, urllib.error
-        supa_url = app_url.replace(":3000", ":8000") if ":3000" in app_url else "http://localhost:8000"
-        api_url  = f"{supa_url}/auth/v1/admin/users"
+        api_url  = f"http://localhost:{api_port}/auth/v1/admin/users"
         payload  = json.dumps({"email": owner_email, "password": owner_password, "email_confirm": True}).encode()
         req = urllib.request.Request(
             api_url, data=payload,
@@ -630,6 +679,21 @@ def _patch_kong() -> bool:
     return True
 
 
+def _fill_env_defaults():
+    """Installs from before 0.3.0 lack HOST_LAN_IP, which the app uses to print the
+    'On your network' link at startup. Take it from the app address they chose."""
+    if _read_env_value("HOST_LAN_IP"):
+        return
+    host = urlparse(_read_env_value("NEXT_PUBLIC_APP_URL")).hostname or ""
+    if re.match(r"^\d+\.\d+\.\d+\.\d+$", host) and not host.startswith("127."):
+        env = _env_file()
+        text = env.read_text()
+        if not text.endswith("\n"):
+            text += "\n"
+        env.write_text(text + f"\n# --- Network address (added by ./elgatomenu update) ---\nHOST_LAN_IP={host}\n")
+        ok(f"Saved the network address ({host}) for the startup links.")
+
+
 def _apply_migrations():
     """Apply database changes added after the first install.
 
@@ -665,6 +729,7 @@ def cmd_update():
     run("docker compose build elgatomenu")
 
     step(4, "Restarting…")
+    _fill_env_defaults()
     kong_changed = _patch_kong()
     run("docker compose up -d")
     if kong_changed:
@@ -687,9 +752,11 @@ def cmd_hostname():
         return
     print(bold("ElGatoMenu is reachable at:"))
     print()
+    web_port = _read_env_value("WEB_PORT") or "3000"
+    studio_port = _read_env_value("STUDIO_PORT") or "3001"
     for ip in ips:
-        print("  App:     " + cyan(f"http://{ip}:3000"))
-        print("  Studio:  " + cyan(f"http://{ip}:3001"))
+        print("  App:     " + cyan(f"http://{ip}:{web_port}"))
+        print("  Studio:  " + cyan(f"http://{ip}:{studio_port}"))
         print()
     print(dim("  Share the App URL with restaurant customers and staff."))
     print(dim("  Studio is for administrators only — don't expose it publicly."))
@@ -781,10 +848,10 @@ def cmd_help():
   {green('keys')}         Show the generated secrets (truncated)
   {green('help')}         Show this message
 
-{bold('PORTS')}
-  3000  ElGatoMenu app  (share this URL with customers)
-  3001  Supabase Studio (admin panel — keep private)
-  8000  Supabase API (used internally by the app)
+{bold('PORTS')}  (defaults; install picks free ones and saves them in .env)
+  3000  ElGatoMenu app  (WEB_PORT — share this URL with customers)
+  3001  Supabase Studio (STUDIO_PORT — admin panel, keep private)
+  8000  Supabase API    (API_PORT — phones and browsers call it)
 """)
 
 

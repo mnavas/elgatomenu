@@ -1,10 +1,12 @@
+import { uuid } from './browser'
+
 const SESSION_KEY = 'elgatomenu_session_id'
 
 export function getOrCreateSessionId(): string {
   if (typeof window === 'undefined') return ''
   let id = localStorage.getItem(SESSION_KEY)
   if (!id) {
-    id = crypto.randomUUID()
+    id = uuid()
     localStorage.setItem(SESSION_KEY, id)
     // Also set as cookie so service workers and server routes can read it
     document.cookie = `${SESSION_KEY}=${id}; path=/; max-age=31536000; SameSite=Lax`

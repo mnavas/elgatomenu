@@ -1,11 +1,11 @@
 import type { Metadata, Viewport } from 'next'
-import { Geist, Geist_Mono, Fraunces } from 'next/font/google'
+// Fonts ship inside the app (@fontsource), not fetched from Google: the Docker
+// build and the restaurant's network may have no internet.
+import '@fontsource-variable/geist'
+import '@fontsource-variable/geist-mono'
+import '@fontsource-variable/fraunces/full.css'
 import './globals.css'
 import { ToastProvider } from '@/components/ui/Toast'
-
-const geist = Geist({ subsets: ['latin'], variable: '--font-geist' })
-const geistMono = Geist_Mono({ subsets: ['latin'], variable: '--font-geist-mono' })
-const fraunces = Fraunces({ subsets: ['latin'], variable: '--font-fraunces', axes: ['SOFT', 'opsz'] })
 
 export const metadata: Metadata = {
   title: 'ElGatoMenu',
@@ -23,7 +23,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="es" className={`${geist.variable} ${fraunces.variable} ${geistMono.variable} h-full`}>
+    <html lang="es" className="h-full">
       <body className="min-h-full bg-zinc-50 bg-tile font-sans antialiased">
         {children}
         <ToastProvider />
