@@ -23,16 +23,29 @@ Customers scan the code on their table and order from their phone. The kitchen s
 
 ## Quick start
 
+**Windows 10 or 11**
+
+1. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) and open it once.
+2. [Download the ZIP](https://github.com/mnavas/elgatomenu/archive/refs/heads/main.zip), right-click it, choose **Extract All**, and put the folder where it can stay.
+3. Double-click **install.bat** and answer its questions. If Windows says it protected your PC, click **More info**, then **Run anyway**.
+
+**Mac**
+
+Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) and open it once. Then in Terminal:
+
 ```bash
-git clone https://github.com/mnavas/elgatomenu
+curl -fsSL https://github.com/mnavas/elgatomenu/archive/main.tar.gz | tar xz && cd elgatomenu-main && ./elgatomenu install
+```
+
+**Linux**
+
+```bash
+git clone https://github.com/mnavas/elgatomenu.git
 cd elgatomenu
 ./elgatomenu install
 ```
 
-Windows:
-```
-elgatomenu install
-```
+Python and Git are optional: without them the installer downloads what it needs.
 
 The wizard asks three questions (your network URL, restaurant name, and owner email/password), then handles everything else automatically.
 
