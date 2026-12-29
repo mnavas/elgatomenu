@@ -288,7 +288,7 @@ def _print_urls(app_url=None):
         print("                     " + cyan(app_url.rstrip("/") + "/dashboard") + "   dashboard from another device")
     else:
         print("  On your network:   " + yellow("not set") + f" — run {bold(_cmd() + ' hostname')} so phones can open the menu")
-    print("  Database admin:    " + cyan(f"http://localhost:{studio_port}"))
+    print("  Database admin:    " + cyan(f"http://localhost:{studio_port}") + dim("   only on this computer"))
     print()
 
 def _read_env_value(key: str) -> str:
@@ -798,10 +798,9 @@ def cmd_hostname():
     studio_port = _read_env_value("STUDIO_PORT") or "3001"
     for ip in ips:
         print("  App:     " + cyan(f"http://{ip}:{web_port}"))
-        print("  Studio:  " + cyan(f"http://{ip}:{studio_port}"))
         print()
     print(dim("  Share the App URL with restaurant customers and staff."))
-    print(dim("  Studio is for administrators only — don't expose it publicly."))
+    print("  Database admin, only on this computer:  " + cyan(f"http://localhost:{studio_port}"))
     print()
 
 
@@ -1070,7 +1069,7 @@ def cmd_help():
 
 {bold('PORTS')}  (defaults; install picks free ones and saves them in .env)
   3000  ElGatoMenu app  (WEB_PORT — share this URL with customers)
-  3001  Supabase Studio (STUDIO_PORT — admin panel, keep private)
+  3001  Database admin, only on this computer (STUDIO_PORT; no password)
   8000  Supabase API    (API_PORT — phones and browsers call it)
 """)
 

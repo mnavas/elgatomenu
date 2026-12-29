@@ -183,7 +183,7 @@ The app is briefly unavailable during the restart step (usually under 30 seconds
 |---|---|---|---|
 | 3000 | `WEB_PORT` | ElGatoMenu app | Customers and staff — share this URL |
 | 8000 | `API_PORT` | Supabase API | Browsers and phones on your Wi-Fi (live updates, photos). Not the internet |
-| 3001 | `STUDIO_PORT` | Supabase Studio | You only — do NOT share publicly |
+| 3001 | `STUDIO_PORT` | Supabase Studio | Database admin, only on the server itself |
 
 `./elgatomenu install` checks each port first. If another app on the computer already uses
 one (QuizBuilder, GameTable…), it takes the next free port and saves it in `.env`. The links
@@ -210,11 +210,13 @@ again; `./elgatomenu start` or `docker compose logs elgatomenu` show the links a
 
 ### Supabase Studio (port 3001)
 
-Studio is a database admin panel. Use it to browse tables, run queries, and export data. Access it at `http://{your-ip}:3001`.
+Studio is a database admin panel, for browsing tables and running queries.
+It has no password, so it opens only on the computer that runs the server:
+`http://localhost:3001`. From another computer, make a tunnel first:
+`ssh -L 3001:localhost:3001 you@server`, then open the same address.
 
-Login: username `supabase`, password = your Postgres password (found in `.env` as `POSTGRES_PASSWORD`).
-
-**Keep Studio private.** Anyone with access to port 3001 can read and change all restaurant data. Never share this port or include it in your restaurant's WiFi.
+**Up to 0.4.0 it answered to the whole network, without a password.** Anyone on the restaurant's Wi-Fi
+could read and change everything. If you run one of those versions, run `./elgatomenu update` now.
 
 ---
 
@@ -232,7 +234,7 @@ Only the owner can create accounts: from **Equipo** in the dashboard, or with `.
 
 For most restaurants with a local WiFi setup, nothing extra is needed. If your server is accessible from the internet:
 - Expose port 3000 only if needed
-- Never expose port 3001 (Studio) to the internet
+- Never remove `127.0.0.1` from Studio's port in `docker-compose.yml`
 - Port 8000 must be reachable on your Wi-Fi (phones load photos and live updates from it), but not from the internet
 - Use a reverse proxy (nginx, Caddy) with HTTPS for public access
 

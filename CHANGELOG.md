@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.1 — 2026-12-29 · Security
+
+**Update now: `./elgatomenu update`.** Your data stays.
+
+- **The database admin (port 3001) answered to the whole network, without a password.** Anyone on the
+  same Wi-Fi could read and change everything, accounts included. Now it opens only on the server itself.
+
 ## 0.4.0 "De la mesa a la caja" — 2026-12-28
 
 From the table to the till: open bills per table, a daily close against the bank, dish

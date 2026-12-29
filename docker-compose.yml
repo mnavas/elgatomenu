@@ -265,7 +265,8 @@ services:
     networks:
       - elgatomenu
     ports:
-      - "${STUDIO_PORT:-3001}:3000"
+      # No password: only this computer may open it. Never remove 127.0.0.1.
+      - "127.0.0.1:${STUDIO_PORT:-3001}:3000"
     depends_on:
       kong:
         condition: service_healthy

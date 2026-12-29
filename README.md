@@ -98,7 +98,7 @@ The wizard asks three questions (your network URL, restaurant name, and owner em
 | Port (default) | Service | Access |
 |---|---|---|
 | 3000 | ElGatoMenu app | Share with customers |
-| 3001 | Supabase Studio (admin panel) | Keep private |
+| 3001 | Supabase Studio (database admin, no password) | Only on the server itself |
 | 8000 | Supabase API | Phones and browsers on your Wi-Fi |
 
 The installer picks the next free port when one is taken by another app, and saves the
