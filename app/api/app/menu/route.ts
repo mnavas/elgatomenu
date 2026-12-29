@@ -16,7 +16,7 @@ export async function GET() {
   const [{ data: categories }, { data: items }] = await Promise.all([
     supabase.from('categories').select('id, name, sort_order').order('sort_order'),
     supabase.from('menu_items')
-      .select('id, category_id, name, description, price, emoji, image_url, sort_order')
+      .select('id, category_id, name, description, price, emoji, image_url, sort_order, options')
       .eq('available', true).order('sort_order'),
   ])
   return appJson({

@@ -1,16 +1,9 @@
 import type { Order } from '@/lib/types'
 import Icon from '@/components/ui/Icon'
 
-interface Props { orders: Order[]; currencySymbol: string }
+interface Props { orders: Order[]; collected: number; currencySymbol: string }
 
-export default function DashboardStats({ orders, currencySymbol }: Props) {
-  const today = new Date().toDateString()
-
-  // Paid today, including orders the kitchen has already served
-  const collectedToday = orders
-    .filter(o => (o.status === 'verified' || o.status === 'completed') && new Date(o.created_at).toDateString() === today)
-    .reduce((s, o) => s + Number(o.total), 0)
-
+export default function DashboardStats({ orders, collected, currencySymbol }: Props) {
   const pendingReview = orders.filter(o =>
     o.status === 'receipt_received' || o.status === 'ocr_processing'
   ).length
@@ -19,7 +12,7 @@ export default function DashboardStats({ orders, currencySymbol }: Props) {
 
   return (
     <div className="grid grid-cols-3 gap-3">
-      <StatCard icon="wallet" label="Cobrado hoy" value={`${currencySymbol}${collectedToday.toFixed(2)}`} tone="green" />
+      <StatCard icon="wallet" label="Cobrado hoy" value={`${currencySymbol}${collected.toFixed(2)}`} tone="green" />
       <StatCard icon="clock" label="Por verificar" value={String(pendingReview)} tone={pendingReview > 0 ? 'amber' : 'calm'} />
       <StatCard icon="alert" label="Alertas" value={String(fraudAlerts)} tone={fraudAlerts > 0 ? 'red' : 'calm'} />
     </div>

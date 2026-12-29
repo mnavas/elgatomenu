@@ -7,19 +7,24 @@ const TX_DEUNA = /DEU-\d{4}-\d{4,8}/i
 // Sipi: SIP-123456789
 const TX_SIPI = /SIP-\d{4,12}/i
 
-// Generic reference (transfer + fallback)
-const TX_GENERIC = /(comprobante|referencia|c[oó]digo|transacci[oó]n|txid)[:\s#]+([A-Z0-9\-]{6,30})/i
+// Generic reference (transfer + fallback): a label, up to a few words, then a number.
+// The number needs digits: "Transacción exitosa" used to give the number "exitosa",
+// so the next customer's receipt looked like a copy of the first one.
+const TX_GENERIC = /(?:comprobante|referencia|documento|c[oó]digo|transacci[oó]n|operaci[oó]n|txid)(?:[^\S\n]+(?:de|del|la|no|nro|n[uú]mero|transferencia|pago|transacci[oó]n))*[.:º°#\s]+((?=[A-Z-]*\d)[A-Z0-9][A-Z0-9-]{4,29})\b/gi
 
+const NUMBER = String.raw`(\d{1,3}(?:[.,]\d{3})+[.,]\d{2}|\d{1,6}[.,]\d{2})(?!\d)`
 export const AMOUNT_PATTERNS = {
-  labeled: /(total|monto|pagado|valor|pagaste)[:\s]*\$?\s*(\d{1,4}[.,]\d{2})/i,
-  any: /\$\s*(\d{1,4}[.,]\d{2})/g,
+  labeled: new RegExp(String.raw`(total|monto|pagado|valor|pagaste|transferiste|enviaste)[:\s]*(?:USD|US)?\s*\$?\s*${NUMBER}`, 'i'),
+  any: new RegExp(String.raw`(?:\$|USD)\s*${NUMBER}`, 'gi'),
 }
 
 export const SENDER_PATTERN =
-  /(pagado por|de:|cliente)[:\s]+([A-ZÀ-ÿ][a-zÀ-ÿ]+(?:\s[A-ZÀ-ÿ][a-zÀ-ÿ]+)+)/i
+  /(pagado por|de:|cliente)[:\s]+([A-ZÀ-ÿ][a-zÀ-ÿ]+(?:[^\S\n][A-ZÀ-ÿ][a-zÀ-ÿ]+)+)/i
 
 function normalizeAmount(s: string): number {
-  return parseFloat(s.replace(',', '.'))
+  // The last separator is the decimal one: 1.234,50 and 1,234.50 are the same money
+  const cents = s.slice(-2)
+  return parseFloat(`${s.slice(0, -3).replace(/[.,]/g, '')}.${cents}`)
 }
 
 function extractTxId(rawText: string, method: PaymentMethod): string | null {
@@ -32,8 +37,12 @@ function extractTxId(rawText: string, method: PaymentMethod): string | null {
     if (m) return m[0]
   }
   // For transfer or as fallback for any method
-  const m = rawText.match(TX_GENERIC)
-  return m ? m[2] : null
+  for (const m of rawText.matchAll(TX_GENERIC)) {
+    const digits = m[1].replace(/\D/g, '').length
+    const isDate = /^\d{1,4}-\d{1,2}-\d{1,4}$/.test(m[1])
+    if (digits >= 4 && !isDate) return m[1].toUpperCase()
+  }
+  return null
 }
 
 export function parseReceipt(rawText: string, method: PaymentMethod = 'deuna'): ParsedReceipt {

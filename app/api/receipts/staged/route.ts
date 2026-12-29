@@ -9,13 +9,13 @@ export async function GET(req: NextRequest) {
 
   const { data: order } = await supabase
     .from('orders')
-    .select('notes')
+    .select('staged_receipt')
     .eq('id', orderId)
     .single()
 
   if (!order) return Response.json({ error: 'Order not found' }, { status: 404 })
 
-  const stagedPath = order.notes?.startsWith('staged:') ? order.notes.slice(7) : null
+  const stagedPath = order.staged_receipt
   if (!stagedPath) return Response.json({ error: 'No staged receipt' }, { status: 404 })
 
   const { data: fileData, error } = await supabase.storage.from('receipts').download(stagedPath)

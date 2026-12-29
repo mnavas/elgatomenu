@@ -7,9 +7,10 @@ export interface PriceBreakdown {
   total: number
 }
 
-export function calcBreakdown(subtotal: number, restaurant: Restaurant): PriceBreakdown {
+export function calcBreakdown(rawSubtotal: number, restaurant: Restaurant): PriceBreakdown {
+  const subtotal = r2(rawSubtotal)
   const taxAmount = restaurant.tax_included ? 0 : r2(subtotal * restaurant.tax_rate)
-  const serviceFeeAmount = r2(subtotal * restaurant.service_fee_rate + (restaurant.service_fee_fixed ?? 0))
+  const serviceFeeAmount = r2(subtotal * Number(restaurant.service_fee_rate) + Number(restaurant.service_fee_fixed ?? 0))
   return {
     subtotal,
     taxAmount,
@@ -19,5 +20,5 @@ export function calcBreakdown(subtotal: number, restaurant: Restaurant): PriceBr
 }
 
 function r2(n: number): number {
-  return Math.round(n * 100) / 100
+  return Math.round((n + Number.EPSILON) * 100) / 100
 }

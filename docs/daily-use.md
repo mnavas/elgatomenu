@@ -23,7 +23,7 @@ If the page doesn't load, run `./elgatomenu start` from the terminal. See [admin
 They land on the menu: your restaurant's name at the top, a bar of categories (tap one to jump to it), and each dish with its photo, description and price.
 
 **2. Customer builds their order.**
-They tap **+** on each dish; a **− / +** stepper appears to change the quantity. A bar at the bottom shows how many plates and the total. Tapping **Ver mi pedido** opens the summary.
+They tap **+** on each dish; a **− / +** stepper appears to change the quantity. Tapping the dish opens it: its options ("Término", "Extras") and a note for the kitchen ("sin cebolla"). If a dish has required options, **+** opens it too. A bar at the bottom shows how many plates and the total. Tapping **Ver mi pedido** opens the summary.
 
 **3. Customer confirms the order in three steps.**
 1. **Lo que pediste**: the dishes, with the full price breakdown (IVA and service included).
@@ -38,6 +38,10 @@ The customer sees:
 - Your QR code or account details, with **Copiar** buttons (they say "Copiado" only when the copy worked).
 - Three short steps: pay in their app, then upload the screenshot.
 
+If the time runs out and they had already paid, the page tells them not to pay again and still lets them send the receipt.
+
+With **Pago al final** there's no countdown: the order goes to the kitchen at once and they pay when they finish.
+
 **5. Payment — cash or card.**
 No upload needed. The customer sees a big order number to show at the till. Their order appears on your dashboard immediately.
 
@@ -46,7 +50,9 @@ The customer's page updates by itself, with no reload:
 - Digital payments: Pedido recibido → Comprobante enviado → Verificando pago → En preparación → ¡Listo!
 - Cash and card: Pedido recibido → Paga en la caja → En preparación → ¡Listo!
 
-When the kitchen marks the order ready, they see **¡Tu pedido está listo!**
+- With **Pago al final**: Pedido en la cocina → ¡Listo! → Pagado
+
+When the kitchen marks the order ready, they see **¡Tu pedido está listo!** If you refuse an order and write a reason, they see it.
 
 ---
 
@@ -62,6 +68,7 @@ The dark bar at the top is the same on every dashboard page:
 |---|---|---|
 | **Pedidos** | This screen: orders to collect, verify and track | Payment access |
 | **Cocina** | The kitchen board | Kitchen access, and only if the kitchen screen is enabled in Ajustes |
+| **Ventas** | The day's sales and the daily close | Payment access |
 | **Carta** | Menu editor | Menu access |
 | **Código QR** | The menu's QR code to print for the tables | Admins |
 | **Equipo** | Staff accounts and what each person can see | Admins |
@@ -69,13 +76,13 @@ The dark bar at the top is the same on every dashboard page:
 
 The door icon at the right signs you out. On a phone the tabs scroll sideways.
 
-Under the **Pedidos** title, **En vivo** means the page updates by itself. The chip on the right shows the payment mode (**Pago anticipado** or **Pago al final**); change it in Ajustes.
+Under the **Pedidos** title, **En vivo** means the page updates by itself; if the connection drops it says so, and tries again on its own. Tap the screen once when you start so the bell can ring for new orders (browsers don't allow sound before that). The chip on the right shows the payment mode (**Pago anticipado** or **Pago al final**); change it in Ajustes.
 
 ### Stats
 
 | Card | What it shows |
 |---|---|
-| **Cobrado hoy** | Money collected today: verified orders, including ones the kitchen has already served |
+| **Cobrado hoy** | Money collected today, by the time it was paid and in your local time |
 | **Por verificar** | Receipts waiting for your approval (turns amber) |
 | **Alertas** | Receipts flagged as possibly reused (turns red) |
 
@@ -84,9 +91,11 @@ Under the **Pedidos** title, **En vivo** means the page updates by itself. The c
 **Por cobrar o verificar**: orders that need payment before the kitchen starts. Orders you can act on now (a receipt to check, or cash or card to collect) come first. Orders still waiting for the customer to pay come after.
 **En cocina**: orders you have verified; the kitchen is preparing them.
 
-### Order queues — at-end payment mode
+### Open tables — at-end payment mode
 
-**Pedidos activos**: all active orders. The kitchen started when the order was placed; you collect payment when the customer finishes.
+**Cuentas abiertas**: one card per table with what it owes, how many orders it has and whether something is still in the kitchen. Tap a table to see only its orders. **Cobrar mesa** collects all of its orders in one step.
+
+**Todos los pedidos activos**: every order still to cook or collect, take-away included.
 
 ---
 
@@ -128,27 +137,23 @@ A new order arrives with a terracotta glow so you notice it.
 
 ## Verifying and rejecting orders
 
-### When to verify
+### Collecting at the till
 
-Verify when you are satisfied that payment was received:
-- **Digital payments**: the receipt amount matches the total and the screenshot looks real. Press **Pago correcto, a cocina**, then **Sí, verificar** to confirm (this can't be undone).
-- **Cash**: you have the cash in your hand. Press **Ya cobré en efectivo**.
-- **Card**: the terminal approved the payment. Press **Ya cobré con tarjeta**.
+Press **Cobrar** on the order (or **Cobrar mesa**). Choose how they really paid, even if they had picked something else. For cash, tap the note they gave you and the change (**Vuelto**) is worked out. Then **Ya cobré en efectivo**, **Ya cobré con tarjeta**, or **Ya lo vi en mi banco**.
 
-The order moves to "En cocina", the kitchen board gets it at once, and the customer's page changes to "Pago confirmado".
+### Checking a receipt
+
+**Look at your bank, not only at the photo.** Fake receipts look real. When the money is there and the amount is right, press **Pago correcto, a cocina** (**Pago correcto** in at-end mode).
+
+If a customer paid but can't send the photo, use **Ya vi el pago**. Only do it when you see the money in your bank's app.
 
 ### When to reject
 
-Reject if:
-- The timer expired and no payment arrived
-- The receipt is clearly wrong (wrong restaurant, wrong amount, wrong date)
-- You suspect fraud
+Press **Rechazar** if no payment arrived, the receipt is for another amount, date or restaurant, or you suspect fraud. The reason is optional and **the customer reads it**, so keep it polite: "Se acabó el churrasco".
 
-Press **Rechazar**. The order leaves the queue and the customer's page says the payment was rejected.
+### Cancelling an order already paid
 
-### In at-end mode
-
-In at-end mode, the kitchen already started when the order was placed. Rejecting records it in the system but the food is likely already prepared — handle it in person.
+Go to **Ventas**, find it under **Pedidos cobrados** and press **Anular**. A reason is required. It stops counting in the day's sales and stays listed as cancelled. Giving the money back is up to you.
 
 ---
 
@@ -162,23 +167,27 @@ http://{your-ip}:3000/dashboard/kitchen
 They sign in with their own account (needs Kitchen access). The board is made for a tablet: dark background, big type, readable from across the kitchen.
 
 **What the kitchen team sees:**
-- One ticket per paid order, **oldest first**; new tickets join the end of the line
+- One ticket per order, **oldest first** (paid orders only with **Pago anticipado**; every order with **Pago al final**); new tickets join the end of the line
 - The order number, **Mesa N** or **Para llevar**, and the wait time ("Ahora", "12 min"). The wait keeps counting and turns red after 20 minutes.
-- Each dish with a big quantity, plus any notes
+- Each dish with a big quantity, its options and the customer's note highlighted
+- A line with the totals across tickets ("2× Seco de pollo"), to cook them together
 - A green **Listo para servir** button
 
 **When the kitchen taps "Listo para servir":**
 - The ticket leaves the board
-- The order is marked completed and leaves the owner dashboard
+- The order leaves the owner dashboard if it's paid; if not, it waits there to be collected
+- **Deshacer** appears for a few seconds in case it was a mistake
 - The customer's page shows **¡Tu pedido está listo!**
 
-New tickets appear on their own as orders are paid. Nobody needs to refresh.
+New tickets appear on their own, with a bell. Nobody needs to refresh.
+
+Without a kitchen screen, print the order from its card (printer icon) and mark it **Entregado** or **Servido** when it goes out. The ticket fits an 80 mm receipt printer and says it isn't an invoice.
 
 ---
 
 ## Fraud detection
 
-ElGatoMenu checks every uploaded receipt automatically for two types of fraud:
+ElGatoMenu checks every uploaded receipt automatically for two tricks. It does **not** know whether the money arrived: a well-made fake with a new number passes both checks. That's what the [daily close](#closing-the-day) is for.
 
 ### 1. Same image uploaded twice
 A customer tries to use one screenshot to pay for two orders. The system computes a fingerprint of every image. If the same file is uploaded again, the order is flagged.
@@ -188,21 +197,16 @@ The system reads the transaction ID from the receipt text. If that ID has alread
 
 ### What you see
 
-A red banner at the top of the dashboard:
-```
-1 alerta de comprobante duplicado
-Última: Orden #47 — comprobante ya usado anteriormente
-[Ver orden #47]
-```
+A red banner at the top of the dashboard, with a link to the order.
 
 The order card also gets a red left border.
 
 ### How to handle it
 
-1. Click "Ver orden #47" to jump to the card
+1. Open the order from the banner
 2. Look at the receipt image
 3. Compare with the previous order that used the same receipt
-4. **If fraud:** click ✕ Rechazar
+4. **If fraud:** press **Rechazar**
 5. **If it's a genuine mistake** (e.g. customer accidentally re-submitted): press **Aprobar de todos modos**. A field appears asking for a short reason for approving despite the alert; write it and press the button again.
 
 The reason is saved in the database along with your name, so there is a record of who approved it and why.
@@ -235,7 +239,7 @@ Amount + QR + 15-min timer shown →
 Customer completes payment in their app →
 Customer uploads confirmation screenshot →
 Dashboard shows receipt received + OCR result →
-You verify → kitchen starts (or kitchen is already started in at-end mode)
+You check your bank and approve → kitchen starts (in at-end mode it already has)
 ```
 
 ### Transferencia bancaria
@@ -246,34 +250,39 @@ Same as DeUna/Sipi but the customer makes a bank transfer and uploads the transf
 
 ```
 Customer confirms order (their page shows a big order number to show at the till) →
-Order appears in dashboard: "Efectivo pendiente" →
+Order appears in dashboard: "Por cobrar en efectivo" →
 Customer comes to the counter and pays →
-You press Ya cobré en efectivo
+You press Cobrar → Ya cobré en efectivo
 ```
 
 ### Tarjeta (card)
 
 ```
 Customer confirms order →
-Order appears: "Tarjeta pendiente" →
+Order appears: "Por cobrar con tarjeta" →
 Customer comes to counter →
 You run the card on your terminal →
-You press Ya cobré con tarjeta
+You press Cobrar → Ya cobré con tarjeta
 ```
 
 ---
 
-## End-of-day tasks
+## Closing the day
 
-1. **Check the stats bar** — "Cobrado hoy" shows the money collected today, including orders already served.
+Open **Ventas**. At the top: what you sold, by payment method. Below, the **Cuadre del día**, in two parts:
 
-2. **Back up the database:**
+1. **Digital payments.** Open your bank's app next to it and tick each payment you see there. The page always shows how many are left and how much money that is. **A receipt can be faked; a deposit in your account can't.** Whatever is still unticked at the end never arrived.
+2. **Cash.** Count the till without the float you started with and write it down. You see at once whether it matches, is short or is over. Add a note if you want and save the close.
+
+You can do a past day too: pick it at the top. If someone cancels or collects an order after closing, the saved close keeps what was expected at that moment.
+
+**For your accountant**: **Descargar** gives a file that opens in Excel with every order, its IVA and how it was paid. It isn't a tax document.
+
+Then back up:
 ```bash
 ./elgatomenu backup
 ```
-This saves a backup file in the `backups/` folder. Do this every day before closing. See [admin.md](admin.md) for details on storing backups safely.
-
-3. **Hide sold-out dishes** before the next day if you don't want them showing up (or leave them hidden until restocked).
+Or have it done every night by itself: see [admin.md](admin.md#recommended-backup-schedule). Copy the file somewhere else now and then.
 
 ---
 
@@ -282,10 +291,12 @@ This saves a backup file in the `backups/` folder. Do this every day before clos
 | Situation | What to do |
 |---|---|
 | A dish sold out | Tap **Activo** in Carta → it shows "Oculto" |
-| Customer paid cash but the order timer expired | Reject it; take a new order if needed |
+| Customer paid, but the time to pay ran out | Their page still lets them send the receipt. The order comes back to **Por verificar** |
+| Customer changed how they pay | Press **Cobrar** and choose the real method |
 | Receipt OCR read the wrong amount | Open **Ver comprobante** and check the photo yourself; if the payment is there, press **Pago correcto, a cocina**. The automatic reading doesn't have to match |
-| Customer says they paid but no receipt appears | Ask them to screenshot their payment confirmation and upload it again via the payment page |
-| Kitchen screen shows an old order | It was never marked done — tap ✓ Listo to clear it |
+| Customer says they paid but no receipt appears | Look in your bank. If the money is there, press **Ya vi el pago** |
+| Kitchen screen shows an old order | It was never marked done: tap **Listo para servir** |
 | Dashboard is not updating in real time | Refresh the page; check the WiFi connection |
 | App not loading on a customer's phone | Confirm they are on the same WiFi as the server |
-| Order verified by mistake | The status change cannot be undone in the UI — reject it manually and note the reason |
+| Order collected by mistake | **Ventas** → the order → **Anular**, and write why |
+| Kitchen marked the wrong order ready | **Deshacer**, right after |

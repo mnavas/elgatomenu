@@ -11,7 +11,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   if (!/^[0-9a-f-]{36}$/i.test(id)) return appJson({ error: 'Order not found' }, 404)
   const { data } = await createServiceClient()
     .from('orders')
-    .select('id, order_number, order_type, table_number, payment_method, status, subtotal, tax_amount, service_fee_amount, total, expires_at, created_at, updated_at, order_items(name, price, quantity, subtotal)')
+    .select('id, order_number, order_type, table_number, payment_method, status, subtotal, tax_amount, service_fee_amount, total, ready_at, cancel_reason, expires_at, created_at, updated_at, order_items(name, price, quantity, subtotal, options, notes)')
     .eq('id', id)
     .single()
   if (!data) return appJson({ error: 'Order not found' }, 404)

@@ -10,7 +10,7 @@ export default async function DashShell({ children }: { children: React.ReactNod
     <div className="min-h-screen">
       <DashNav
         restaurantName={restaurant.name}
-        perms={{ admin, menu: !!profile?.can_menu, kitchen: !!profile?.can_kitchen, kitchenEnabled: !!restaurant.kitchen_enabled }}
+        perms={{ admin, payment: !!profile?.can_payment, menu: !!profile?.can_menu, kitchen: !!profile?.can_kitchen, kitchenEnabled: !!restaurant.kitchen_enabled }}
       />
       {children}
     </div>

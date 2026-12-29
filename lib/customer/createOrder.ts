@@ -1,6 +1,7 @@
 import { createServiceClient } from '@/lib/supabase/server'
 import { getRestaurant } from '@/lib/restaurant'
 import { calcBreakdown } from '@/lib/pricing'
+import { priceLines, cleanNote, type MenuRow } from '@/lib/orders/lines'
 import type { PaymentMethod } from '@/lib/types'
 
 const VALID_PAYMENT_METHODS: PaymentMethod[] = ['deuna', 'sipi', 'transfer', 'cash', 'card']
@@ -13,11 +14,15 @@ export interface Result { status: number; body: Record<string, unknown> }
 export async function createOrder(body: any): Promise<Result> {
   const { sessionId, orderType, tableNumber, paymentMethod, items } = body
 
-  if (!sessionId || !orderType || !paymentMethod || !Array.isArray(items) || items.length === 0) {
+  if (typeof sessionId !== 'string' || !sessionId || sessionId.length > 100 || !orderType || !paymentMethod || !Array.isArray(items) || items.length === 0) {
     return { status: 400, body: { error: 'Missing required fields' } }
   }
   if (!['mesa', 'llevar'].includes(orderType)) {
     return { status: 400, body: { error: 'Invalid orderType' } }
+  }
+  const table = orderType === 'mesa' ? cleanNote(String(tableNumber ?? ''), 10) : null
+  if (orderType === 'mesa' && !table) {
+    return { status: 400, body: { error: 'Falta el número de mesa' } }
   }
   if (!VALID_PAYMENT_METHODS.includes(paymentMethod)) {
     return { status: 400, body: { error: 'Invalid paymentMethod' } }
@@ -30,10 +35,13 @@ export async function createOrder(body: any): Promise<Result> {
 
   const supabase = createServiceClient()
 
-  const menuItemIds: string[] = items.map((i: { menuItemId: string }) => i.menuItemId)
+  const menuItemIds = [...new Set(items.map((i: { menuItemId?: unknown }) => String(i?.menuItemId)))]
+  if (menuItemIds.some(id => !/^[0-9a-f-]{36}$/i.test(id))) {
+    return { status: 422, body: { error: 'One or more items are unavailable or invalid' } }
+  }
   const { data: dbItems, error: itemsErr } = await supabase
     .from('menu_items')
-    .select('id, price, name, available')
+    .select('id, price, name, options')
     .in('id', menuItemIds)
     .eq('available', true)
 
@@ -41,47 +49,32 @@ export async function createOrder(body: any): Promise<Result> {
     return { status: 500, body: { error: 'Failed to fetch menu items' } }
   }
 
-  if (dbItems.length !== menuItemIds.length) {
-    return { status: 422, body: { error: 'One or more items are unavailable or invalid' } }
-  }
+  const priced = priceLines(items, new Map((dbItems as MenuRow[]).map(i => [i.id, i])))
+  if ('error' in priced) return { status: 422, body: { error: priced.error } }
 
-  const priceMap = new Map(dbItems.map(i => [i.id, i]))
-
-  let rawSubtotal = 0
-  const orderItems = items.map((i: { menuItemId: string; quantity: number }) => {
-    const item = priceMap.get(i.menuItemId)!
-    const lineTotal = item.price * i.quantity
-    rawSubtotal += lineTotal
-    return {
-      menu_item_id: i.menuItemId,
-      name: item.name,
-      price: item.price,
-      quantity: i.quantity,
-      subtotal: lineTotal,
-    }
-  })
-
-  const { subtotal, taxAmount, serviceFeeAmount, total } = calcBreakdown(rawSubtotal, restaurant)
+  const { subtotal, taxAmount, serviceFeeAmount, total } = calcBreakdown(priced.subtotal, restaurant)
 
   // In-person payments (cash/card) get 4-hour expiry — customer is physically present
   const isInPerson = paymentMethod === 'cash' || paymentMethod === 'card'
-  const expiresAt = isInPerson
-    ? new Date(Date.now() + 4 * 60 * 60 * 1000).toISOString()
-    : undefined
+  // With "pago al final" nobody pays until they've eaten: no 15-minute clock
+  const hours = restaurant.payment_policy === 'at_end' ? 12 : isInPerson ? 4 : 0.25
+  const expiresAt = new Date(Date.now() + hours * 3600_000).toISOString()
 
   const { data: order, error: orderErr } = await supabase
     .from('orders')
     .insert({
       session_id: sessionId,
       order_type: orderType,
-      table_number: orderType === 'mesa' ? tableNumber ?? null : null,
+      table_number: table,
       payment_method: paymentMethod,
       status: 'pending_payment',
       subtotal,
       tax_amount: taxAmount,
       service_fee_amount: serviceFeeAmount,
       total,
-      ...(expiresAt ? { expires_at: expiresAt } : {}),
+      expires_at: expiresAt,
+      tax_rate: restaurant.tax_rate,
+      tax_included: restaurant.tax_included,
     })
     .select('id, order_number, total, expires_at')
     .single()
@@ -92,7 +85,7 @@ export async function createOrder(body: any): Promise<Result> {
 
   const { error: lineErr } = await supabase
     .from('order_items')
-    .insert(orderItems.map(li => ({ ...li, order_id: order.id })))
+    .insert(priced.lines.map(li => ({ ...li, order_id: order.id })))
 
   if (lineErr) {
     await supabase.from('orders').delete().eq('id', order.id)

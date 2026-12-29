@@ -10,9 +10,12 @@ import os
 import platform
 import re
 import secrets
+import shutil
 import socket
 import subprocess
 import sys
+import tarfile
+import tempfile
 import time
 from pathlib import Path
 from urllib.parse import urlparse
@@ -722,7 +725,13 @@ def cmd_update():
     step(1, "Checking Git…")
     ensure_git()
 
-    step(2, "Pulling latest version…")
+    step(2, "Saving a backup and pulling the latest version…")
+    try:
+        ok(f"Backup: backups/{_backup('_before-update').name}")
+    except (RuntimeError, OSError) as e:
+        warn(f"No backup was made: {e}")
+        if not ask_yes("Update anyway?", default=False):
+            return
     run("git pull origin main")
 
     step(3, "Rebuilding app image…")
@@ -763,45 +772,223 @@ def cmd_hostname():
     print()
 
 
-def cmd_backup():
-    _check_installed()
-    timestamp = time.strftime("%Y%m%d_%H%M%S")
+# What a backup carries: the app's own tables, the accounts, and the list of stored files
+_AUTH_TABLES    = ("auth.users", "auth.identities")
+_STORAGE_TABLES = ("storage.buckets", "storage.objects")
+
+
+def _psql(sql, check=True):
+    """Runs SQL as the database owner; returns what it printed."""
+    r = subprocess.run(
+        ["docker", "compose", "exec", "-T", "-e", "PGOPTIONS=--client-min-messages=warning", "db",
+         "psql", "-qtAX", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", "postgres"],
+        input=sql if isinstance(sql, bytes) else sql.encode(), cwd=HERE,
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    if check and r.returncode != 0:
+        raise RuntimeError(r.stderr.decode(errors="replace").strip()[-600:])
+    return r.stdout.decode(errors="replace").strip()
+
+
+def _backup(label=""):
+    """Writes backups/elgatomenu_<time>.tar.gz with the database and every photo."""
     backup_dir = HERE / "backups"
     backup_dir.mkdir(exist_ok=True)
-    out_file = backup_dir / f"elgatomenu_db_{timestamp}.sql"
+    out = backup_dir / f"elgatomenu_{time.strftime('%Y%m%d_%H%M%S')}{label}.tar.gz"
+    tmp = Path(tempfile.mkdtemp(prefix=".tmp-", dir=backup_dir))
+    try:
+        dump, files = tmp / "database.sql", tmp / "files.tar"
+        with open(dump, "wb") as f:
+            r = subprocess.run(["docker", "compose", "exec", "-T", "db", "pg_dump", "-U", "postgres", "-d", "postgres",
+                                "-n", "public", "-n", "auth", "-n", "storage"],
+                               cwd=HERE, stdout=f, stderr=subprocess.PIPE)
+        # pg_dump writes this line last: without it the file is cut short
+        with open(dump, "rb") as f:
+            f.seek(max(0, dump.stat().st_size - 400))
+            whole = b"PostgreSQL database dump complete" in f.read()
+        if r.returncode != 0 or not whole:
+            raise RuntimeError("the database could not be read. Is ElGatoMenu running?\n  "
+                               + r.stderr.decode(errors="replace").strip()[-300:])
+        with open(files, "wb") as f:
+            r = subprocess.run(["docker", "compose", "exec", "-T", "storage", "tar", "-C", "/var/lib/storage", "-cf", "-", "."],
+                               cwd=HERE, stdout=f, stderr=subprocess.PIPE)
+        if r.returncode != 0:
+            raise RuntimeError("the photos could not be read: " + r.stderr.decode(errors="replace").strip()[-300:])
+        with tarfile.open(tmp / "all.tar.gz", "w:gz") as t:
+            t.add(dump, "database.sql")
+            t.add(files, "files.tar")
+        try:
+            os.chmod(tmp / "all.tar.gz", 0o600)   # it holds accounts and receipts
+        except OSError:
+            pass
+        os.replace(tmp / "all.tar.gz", out)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    return out
 
-    info(f"Backing up database to {dim(str(out_file))}…")
-    pg_pass = _read_env_value("POSTGRES_PASSWORD")
-    run(
-        f'docker compose exec -T db bash -c "PGPASSWORD=$POSTGRES_PASSWORD pg_dump -U postgres -d postgres" > "{out_file}"',
-        check=False,
-    )
-    if out_file.exists() and out_file.stat().st_size > 0:
-        ok(f"Backup saved: {bold(out_file.name)}")
-    else:
-        err("Backup failed or produced an empty file.")
-        if out_file.exists():
-            out_file.unlink()
+
+def cmd_backup():
+    _check_installed()
+    info("Saving the database and the photos…")
+    try:
+        out = _backup()
+    except (RuntimeError, OSError) as e:
+        err(f"Backup failed: {e}")
         sys.exit(1)
+    ok(f"Backup saved: {bold('backups/' + out.name)}  ({out.stat().st_size / 1e6:.1f} MB)")
+    print(dim("  Copy it to a USB drive or another computer: a backup on this disk is lost with it."))
+
+
+def _copy_blocks(dump):
+    """Yields (table, columns, start, end) for every COPY block of a pg_dump file."""
+    head = re.compile(rb'^COPY ([a-z_]+\.[a-z_0-9]+) \((.*)\) FROM stdin;$')
+    with open(dump, "rb") as f:
+        while True:
+            line = f.readline()
+            if not line:
+                return
+            m = head.match(line.rstrip(b"\r\n"))
+            if not m:
+                continue
+            start = f.tell()
+            while True:
+                pos = f.tell()
+                row = f.readline()
+                if not row:
+                    raise RuntimeError("this backup is cut short; use another one")
+                if row.rstrip(b"\r\n") == b"\\.":
+                    break
+            yield m.group(1).decode(), m.group(2).decode(), start, pos
+
+
+def _restore_sql(dump, with_files, out):
+    """Writes one transaction to `out` that swaps today's data for the backup's.
+
+    Only the rows are taken from the dump, never its CREATE statements: those fail on
+    a database that already has the tables, which is why restoring used to change
+    nothing. It also lets a backup from an older version go into a newer one.
+    """
+    live = set(_psql("select schemaname||'.'||tablename from pg_tables where schemaname='public'").split())
+    columns = {}
+    for row in _psql("select table_schema||'.'||table_name||'|'||column_name from information_schema.columns "
+                     "where table_schema in ('public','auth','storage') and is_generated='NEVER'").splitlines():
+        t, c = row.split("|", 1)
+        columns.setdefault(t, set()).add(c)
+    wanted = live | set(_AUTH_TABLES) | (set(_STORAGE_TABLES) if with_files else set())
+    blocks = [b for b in _copy_blocks(dump) if b[0] in wanted]
+    if not any(t == "public.restaurant" for t, *_ in blocks):
+        raise RuntimeError("this file is not an ElGatoMenu backup")
+    for t, cols, *_ in blocks:
+        extra = [c for c in (x.strip().strip('"') for x in cols.split(",")) if c not in columns.get(t, ())]
+        if extra:
+            raise RuntimeError(f"this backup is from a newer version ({t} has {', '.join(extra)}). Run ./elgatomenu update first")
+    clear = sorted(live | {t for t, *_ in blocks})
+    counts = {}
+    # Triggers and foreign keys rest while the rows go in, whatever their order
+    out.write(b"BEGIN;\nSET LOCAL session_replication_role = replica;\n")
+    for t in clear:
+        out.write(f"DELETE FROM {t};\n".encode())
+    with open(dump, "rb") as f:
+        for t, cols, start, end in blocks:
+            out.write(f"COPY {t} ({cols}) FROM stdin;\n".encode())
+            f.seek(start)
+            data = f.read(end - start)
+            counts[t] = data.count(b"\n")
+            out.write(data + b"\\.\n")
+    # New orders continue after the last number, or two orders would share one
+    out.write(b"SELECT setval(pg_get_serial_sequence('public.orders','order_number'),"
+              b" GREATEST((SELECT max(order_number) FROM orders), 1), (SELECT count(*) > 0 FROM orders));\nCOMMIT;\n")
+    return counts
+
+
+# Run inside the storage container: the storage service keeps each file's type in
+# extended attributes, which tar drops, and refuses to serve a file without them.
+_FIX_FILE_TYPES = r"""
+const x=require("fs-xattr"),fs=require("fs");let ok=0,bad=0;
+for(const l of fs.readFileSync(0,"utf8").split("\n").filter(Boolean)){
+  const o=JSON.parse(l),f="/var/lib/storage/stub/stub/"+o.b+"/"+o.n+"/"+o.v;
+  try{x.setSync(f,"user.supabase.content-type",o.t||"image/jpeg");x.setSync(f,"user.supabase.cache-control",o.c||"max-age=3600");ok++}catch(e){bad++}
+}
+console.log(ok+" "+bad)
+"""
+
+
+def _fix_file_types():
+    """Returns (photos ready, photos listed in the database but missing from the backup)."""
+    rows = _psql("select json_build_object('b',bucket_id,'n',name,'v',version,'t',metadata->>'mimetype','c',metadata->>'cacheControl') "
+                 "from storage.objects where version is not null")
+    r = subprocess.run(["docker", "compose", "exec", "-T", "-w", "/app", "storage", "node", "-e", _FIX_FILE_TYPES],
+                       input=(rows + "\n").encode(), cwd=HERE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    if r.returncode != 0:
+        raise RuntimeError("the data is back, but the photos can't be opened: " + r.stderr.decode(errors="replace").strip()[-300:])
+    good, missing = r.stdout.split()
+    return int(good), int(missing)
 
 
 def cmd_restore():
     if len(sys.argv) < 3:
-        err("Usage: elgatomenu restore <backup-file.sql>")
+        err("Usage: elgatomenu restore <backup file>")
         sys.exit(1)
-    backup_path = Path(sys.argv[2])
-    if not backup_path.exists():
-        err(f"File not found: {backup_path}")
+    path = Path(sys.argv[2])
+    if not path.exists():
+        err(f"File not found: {path}")
         sys.exit(1)
     _check_installed()
-    warn(f"This will OVERWRITE the current database with: {bold(backup_path.name)}")
+    warn(f"This replaces today's menu, orders, accounts and photos with the ones in {bold(path.name)}.")
+    print(dim("  What you have now is saved first, so you can go back."))
     if not ask_yes("Are you sure?", default=False):
-        info("Restore cancelled.")
+        info("Nothing was changed.")
         return
-    info("Restoring database…")
-    run(f'docker compose exec -T db bash -c "PGPASSWORD=$POSTGRES_PASSWORD psql -U postgres -d postgres" < "{backup_path}"')
-    ok("Database restored. Restart ElGatoMenu to apply.")
-    print("  " + bold(f"{_cmd()} restart"))
+
+    tmp = Path(tempfile.mkdtemp(prefix="elgatomenu-restore-"))
+    try:
+        files, photos, missing = None, 0, 0
+        if path.name.endswith((".tar.gz", ".tgz")):
+            with tarfile.open(path) as t:
+                for name in ("database.sql", "files.tar"):
+                    src = t.extractfile(name)   # by name: nothing else in the file is touched
+                    with open(tmp / name, "wb") as f:
+                        shutil.copyfileobj(src, f)
+            dump, files = tmp / "database.sql", tmp / "files.tar"
+        else:
+            dump = path
+            warn("This is an older backup (.sql): it has no photos. The ones here now stay.")
+
+        with open(tmp / "restore.sql", "wb") as f:
+            counts = _restore_sql(dump, files is not None, f)
+        info("Saving what you have now…")
+        safety = _backup("_before-restore")
+        ok(f"Saved: backups/{safety.name}")
+
+        info("Putting the backup in place…")
+        with open(tmp / "restore.sql", "rb") as f:
+            r = subprocess.run(["docker", "compose", "exec", "-T", "db", "psql", "-qX", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", "postgres"],
+                               stdin=f, cwd=HERE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        if r.returncode != 0:
+            raise RuntimeError("the database refused it, so nothing was changed.\n  " + r.stderr.decode(errors="replace").strip()[-400:])
+        if files is not None:
+            with open(files, "rb") as f:
+                r = subprocess.run(["docker", "compose", "exec", "-T", "storage", "tar", "-C", "/var/lib/storage", "-xf", "-"],
+                                   stdin=f, cwd=HERE, stderr=subprocess.PIPE)
+            if r.returncode != 0:
+                raise RuntimeError("the data is back, but the photos are not: " + r.stderr.decode(errors="replace").strip()[-300:])
+            photos, missing = _fix_file_types()
+        _apply_migrations()   # fills in columns the backup didn't have
+        run("docker compose restart elgatomenu")
+        have = _psql("select (select count(*) from menu_items)||' '||(select count(*) from orders)").split()
+        if [int(x) for x in have] != [counts.get("public.menu_items", 0), counts.get("public.orders", 0)]:
+            raise RuntimeError(f"the counts don't match the backup. Go back with: {_cmd()} restore backups/{safety.name}")
+        ok(bold(f"Restored: {have[0]} dishes and {have[1]} orders" + (f" and {photos} photos." if files is not None else ".")))
+        if missing:
+            warn(f"{missing} photos were not in the backup.")
+        print(f"  To undo:  {_cmd()} restore backups/{safety.name}")
+    except (EOFError, KeyError, tarfile.TarError):
+        err("This file is damaged or is not an ElGatoMenu backup. Nothing was changed.")
+        sys.exit(1)
+    except (RuntimeError, OSError) as e:
+        err(f"Restore failed: {e}")
+        sys.exit(1)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 def cmd_keys():
@@ -842,8 +1029,8 @@ def cmd_help():
   {green('seed')}         Insert/update the restaurant row from .env values
   {green('add-owner')}    Create the owner login account (email + password)
   {green('reset-password')}  Reset the password of an existing dashboard account
-  {green('backup')}       Dump the database to backups/elgatomenu_db_<timestamp>.sql
-  {green('restore')}      Restore a database backup: {dim('./elgatomenu restore backups/file.sql')}
+  {green('backup')}       Save the database and photos to backups/elgatomenu_<time>.tar.gz
+  {green('restore')}      Restore a database backup: {dim('./elgatomenu restore backups/<file>')}
   {green('hostname')}     List all URLs where ElGatoMenu is reachable on the network
   {green('keys')}         Show the generated secrets (truncated)
   {green('help')}         Show this message

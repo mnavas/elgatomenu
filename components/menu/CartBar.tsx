@@ -10,7 +10,7 @@ interface Props {
 
 export default function CartBar({ cart, restaurant, onOpen }: Props) {
   const totalItems = cart.reduce((s, c) => s + c.quantity, 0)
-  const subtotal   = cart.reduce((s, c) => s + Number(c.price) * c.quantity, 0)
+  const subtotal   = cart.reduce((s, c) => s + c.unitPrice * c.quantity, 0)
   const { total }  = calcBreakdown(subtotal, restaurant)
 
   return (

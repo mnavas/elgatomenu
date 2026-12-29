@@ -1,36 +1,32 @@
-import type { Order, OrderStatus } from '@/lib/types'
+import type { Order } from '@/lib/types'
 import Link from 'next/link'
 
-// Where each status sits on the line. Cash and card are paid at the till, so they
-// skip the receipt steps. (The old version took the first step that *mentioned*
-// a status, and step 1 mentioned them all, so it never moved past step 1.)
-const DIGITAL: { label: string; at: OrderStatus[] }[] = [
-  { label: 'Pedido recibido',     at: ['pending_payment'] },
-  { label: 'Comprobante enviado', at: ['receipt_received'] },
-  { label: 'Verificando pago',    at: ['ocr_processing'] },
-  { label: 'En preparación',      at: ['verified'] },
-  { label: '¡Listo!',             at: ['completed'] },
-]
-const IN_PERSON: { label: string; at: OrderStatus[] }[] = [
-  { label: 'Pedido recibido',     at: [] },
-  { label: 'Paga en la caja',     at: ['pending_payment'] },
-  { label: 'En preparación',      at: ['verified'] },
-  { label: '¡Listo!',             at: ['completed'] },
-]
-
-function stepState(steps: typeof DIGITAL, status: OrderStatus, stepIndex: number): 'done' | 'active' | 'pending' {
-  if (status === 'rejected') return 'pending'
-  const currentIdx = steps.findIndex(s => s.at.includes(status))
-  if (status === 'completed' || currentIdx > stepIndex) return 'done'
-  if (currentIdx === stepIndex) return 'active'
-  return 'pending'
+// Which steps are done. Paying first, the money opens the kitchen; paying at the
+// end, the kitchen starts at once and the payment closes the order.
+function stepsFor(o: Order, atEnd: boolean): { label: string; done: boolean }[] {
+  const paid = o.status === 'verified' || o.status === 'completed'
+  const ready = !!o.ready_at || o.status === 'completed'
+  const inPerson = o.payment_method === 'cash' || o.payment_method === 'card'
+  const sent = paid || o.status === 'receipt_received' || o.status === 'ocr_processing'
+  if (atEnd) return [
+    { label: 'Pedido en la cocina', done: true },
+    { label: '¡Listo!', done: ready },
+    { label: sent && !paid ? 'Revisando tu pago' : 'Pagado', done: paid },
+  ]
+  return [
+    { label: 'Pedido recibido', done: true },
+    ...(inPerson ? [{ label: 'Paga en la caja', done: paid }] : [{ label: 'Comprobante enviado', done: sent }, { label: 'Revisando tu pago', done: paid }]),
+    { label: 'En preparación', done: ready },
+    { label: '¡Listo!', done: ready },
+  ]
 }
 
-export default function OrderStatusTimeline({ order }: { order: Order }) {
+export default function OrderStatusTimeline({ order, atEnd }: { order: Order; atEnd: boolean }) {
   const rejected = order.status === 'rejected'
-  const verified = order.status === 'verified'
-  const completed = order.status === 'completed'
-  const steps = order.payment_method === 'cash' || order.payment_method === 'card' ? IN_PERSON : DIGITAL
+  const completed = !!order.ready_at || order.status === 'completed'
+  const verified = order.status === 'verified' && !completed
+  const steps = stepsFor(order, atEnd)
+  const current = steps.findIndex(s => !s.done)
 
   return (
     <div className="card-soft p-5 space-y-4 rise">
@@ -39,8 +35,9 @@ export default function OrderStatusTimeline({ order }: { order: Order }) {
       {rejected ? (
         <div className="rounded-xl bg-red-50 p-4 text-center text-red-700 space-y-3">
           <p className="text-2xl">❌</p>
-          <p className="font-semibold">Pago rechazado</p>
-          <p className="text-sm">El restaurante no pudo confirmar tu pago. Acércate a la caja o intenta con otro método.</p>
+          <p className="font-semibold">El restaurante no aceptó este pedido</p>
+          {order.cancel_reason && <p className="text-sm font-medium">«{order.cancel_reason}»</p>}
+          <p className="text-sm">Acércate a la caja si ya pagaste, o haz un pedido nuevo.</p>
           <Link
             href="/"
             className="mt-2 inline-block rounded-xl bg-red-600 px-5 py-2 text-sm font-medium text-white hover:bg-red-700"
@@ -51,7 +48,7 @@ export default function OrderStatusTimeline({ order }: { order: Order }) {
       ) : (
         <ol className="relative space-y-4 before:absolute before:left-[15px] before:top-3 before:bottom-3 before:w-0.5 before:bg-zinc-200">
           {steps.map((step, i) => {
-            const state = stepState(steps, order.status, i)
+            const state = step.done ? 'done' : i === current ? 'active' : 'pending'
             return (
               <li key={i} className="relative flex items-center gap-3">
                 <div className={`relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold ring-4 ring-white ${
@@ -64,9 +61,6 @@ export default function OrderStatusTimeline({ order }: { order: Order }) {
                 <span className={`text-sm ${state === 'pending' ? 'text-zinc-400' : 'text-zinc-900 font-medium'}`}>
                   {step.label}
                 </span>
-                {state === 'active' && order.status === 'ocr_processing' && (
-                  <span className="text-xs text-amber-600 ml-auto">Procesando…</span>
-                )}
               </li>
             )
           })}

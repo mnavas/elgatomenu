@@ -3,7 +3,7 @@
 import { uuid } from '@/lib/browser'
 import { useEffect, useState } from 'react'
 
-export type ToastMessage = { id: string; text: string; type?: 'success' | 'error' }
+export type ToastMessage = { id: string; text: string; type?: 'success' | 'error'; action?: { label: string; run: () => void } }
 
 let _show: ((msg: Omit<ToastMessage, 'id'>) => void) | null = null
 
@@ -18,13 +18,13 @@ export function ToastProvider() {
     _show = (msg) => {
       const id = uuid()
       setToasts(t => [...t, { ...msg, id }])
-      setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), 3000)
+      setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), msg.action ? 8000 : msg.type === 'error' ? 5000 : 3000)
     }
     return () => { _show = null }
   }, [])
 
   return (
-    <div className="fixed bottom-4 left-1/2 z-50 flex -translate-x-1/2 flex-col gap-2">
+    <div role="status" aria-live="polite" className="fixed bottom-4 left-1/2 z-[60] flex w-max max-w-[92vw] -translate-x-1/2 flex-col gap-2">
       {toasts.map(t => (
         <div
           key={t.id}
@@ -33,6 +33,9 @@ export function ToastProvider() {
           }`}
         >
           {t.text}
+          {t.action && (
+            <button onClick={() => { t.action!.run(); setToasts(x => x.filter(y => y.id !== t.id)) }} className="ml-3 font-bold text-saffron underline-offset-2 hover:underline">{t.action.label}</button>
+          )}
         </div>
       ))}
     </div>

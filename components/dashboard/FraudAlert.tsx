@@ -24,7 +24,7 @@ export default function FraudAlert({ orders, onScrollTo }: Props) {
             {flagged.length} alerta{flagged.length > 1 ? 's' : ''} de comprobante duplicado
           </p>
           <p className="text-xs text-red-600 mt-0.5">
-            Última: Orden #{latest.order_number} — comprobante ya usado anteriormente
+            Pedido #{latest.order_number}: su comprobante ya se usó en otro pedido
           </p>
         </div>
         <button
@@ -39,7 +39,7 @@ export default function FraudAlert({ orders, onScrollTo }: Props) {
         onClick={() => onScrollTo(latest.id)}
         className="ml-12 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-red-700 ring-1 ring-red-200 hover:bg-red-100"
       >
-        Ver orden #{latest.order_number}
+        Ver pedido #{latest.order_number}
       </button>
     </div>
   )

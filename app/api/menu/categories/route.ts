@@ -1,18 +1,5 @@
-import { cookies } from 'next/headers'
-import { createServerClient } from '@supabase/ssr'
-import { createServiceClient, AUTH_COOKIE } from '@/lib/supabase/server'
-
-async function getUser() {
-  const cookieStore = await cookies()
-  const supabase = createServerClient(
-    process.env.SUPABASE_INTERNAL_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    { cookieOptions: AUTH_COOKIE,
-      cookies: { getAll() { return cookieStore.getAll() }, setAll() {} } }
-  )
-  const { data: { user } } = await supabase.auth.getUser()
-  return user
-}
+import { createServiceClient } from '@/lib/supabase/server'
+import { requireStaff } from '@/lib/auth'
 
 export async function GET() {
   const supabase = createServiceClient()
@@ -26,8 +13,8 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  const user = await getUser()
-  if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 })
+  const { denied } = await requireStaff('menu')
+  if (denied) return denied
 
   const body = await req.json()
   const supabase = createServiceClient()

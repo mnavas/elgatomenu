@@ -63,12 +63,14 @@ export async function DELETE(
   // Delete from GoTrue
   const supa_url = process.env.SUPABASE_INTERNAL_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL!
   const svc_key  = process.env.SUPABASE_SERVICE_ROLE_KEY ?? process.env.SERVICE_ROLE_KEY!
-  await fetch(`${supa_url}/auth/v1/admin/users/${profile.user_id}`, {
+  const gone = await fetch(`${supa_url}/auth/v1/admin/users/${profile.user_id}`, {
     method: 'DELETE',
     headers: { Authorization: `Bearer ${svc_key}`, apikey: svc_key },
   })
 
-  // Delete profile (cascade will clean up if FK added later)
+  // Without its profile the account would count as the owner, so the profile only
+  // goes once the account itself is gone.
+  if (!gone.ok && gone.status !== 404) return Response.json({ error: 'No se pudo eliminar la cuenta. Intenta de nuevo.' }, { status: 502 })
   await supabase.from('staff_profiles').delete().eq('id', id)
 
   return Response.json({ ok: true })

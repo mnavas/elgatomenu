@@ -18,9 +18,9 @@ Run these commands from the `elgatomenu` folder on the server computer. On Windo
 | `./elgatomenu logs elgatomenu` | Logs from the web app only |
 | `./elgatomenu logs db` | Database logs only |
 | `./elgatomenu hostname` | Print all URLs where the app is reachable |
-| `./elgatomenu backup` | Save a database backup to `backups/` |
-| `./elgatomenu restore backups/file.sql` | Restore a database backup |
-| `./elgatomenu update` | Pull latest code, rebuild, restart |
+| `./elgatomenu backup` | Save the database and the photos to one file in `backups/` |
+| `./elgatomenu restore backups/<file>` | Go back to a backup |
+| `./elgatomenu update` | Back up, pull the latest code, rebuild, restart |
 | `./elgatomenu seed` | Re-seed the restaurant row from `.env` values |
 | `./elgatomenu add-owner` | Create an admin login account |
 | `./elgatomenu reset-password` | Reset the password of an existing account |
@@ -40,10 +40,12 @@ Each staff member can have any combination of three roles:
 | Role | What they can do |
 |---|---|
 | **Menú** | Add, edit, and hide dishes and categories |
-| **Pagos** | Verify and reject orders in the payment dashboard |
+| **Pagos** | Collect, verify and reject orders; see **Ventas** and do the daily close |
 | **Cocina** | See and complete orders in the kitchen screen |
 
 Users with no role assigned can log in but cannot do anything. You can also mark a user as **Admin**, which gives them full access to everything including Settings and User management.
+
+The server checks these permissions on every action, not only when showing the tabs. Only an admin can change the DeUna account, the bank details, prices of the service, or the team.
 
 Your own account (the one created during install) is always an admin.
 
@@ -105,21 +107,26 @@ You will be asked for an email and password (entered twice for confirmation). Th
 ./elgatomenu backup
 ```
 
-This saves a file like `backups/elgatomenu_db_20260516_093000.sql` in the project folder.
+This saves one file like `backups/elgatomenu_20261228_213000.tar.gz` with:
+- the menu, orders, payments, daily closes and receipt records
+- restaurant settings and every account
+- the photos: dishes, payment QR codes and customers' receipts
 
-The backup includes:
-- All menu categories and items
-- All orders, order items, and receipt records
-- Restaurant settings (name, payment methods, tax rates, staff profiles)
-- Admin accounts
-
-It does **not** include uploaded receipt images or dish photos (those are in Docker volumes).
+Only your user can read the file. It holds customers' receipts and your accounts, so treat it like the till's key.
 
 ### Recommended backup schedule
 
 - **Daily** — at the end of each business day
-- **Before every update** — always back up before running `./elgatomenu update`
+- **Before every update** — `./elgatomenu update` makes one by itself (from 0.4.0 on)
 - **After major menu changes** — when you restructure the menu significantly
+
+To have it done every night at 23:30 on Linux or Mac, run `crontab -e` and add this line with your own folder:
+
+```
+30 23 * * * cd /home/you/elgatomenu && ./elgatomenu backup >> backups/log.txt 2>&1
+```
+
+Old files aren't deleted: clear them out now and then.
 
 ### Store backups off the computer
 
@@ -131,15 +138,20 @@ The `backups/` folder is on the same machine. If the computer fails, you lose ev
 ### Restore from backup
 
 ```bash
-./elgatomenu restore backups/elgatomenu_db_20260516_093000.sql
+./elgatomenu restore backups/elgatomenu_20261228_213000.tar.gz
 ```
 
-> **Warning:** this overwrites the current database. All changes since the backup was made will be lost. You will be asked to confirm before it proceeds.
+It asks first, because it replaces today's menu, orders, accounts and photos. Then it:
+1. saves what you have now to another backup, so you can go back
+2. checks the file and loads the data all at once: if that fails, nothing is changed
+3. puts the photos back
+4. brings an older backup up to the current version
 
-After restoring, restart ElGatoMenu:
-```bash
-./elgatomenu restart
-```
+Everyone signs in again afterwards. Backups made before 0.4.0 (`.sql`) work too, but they never had the photos: the ones on the computer stay as they are.
+
+> **Before 0.4.0, `restore` said "Database restored" without restoring anything** when the restaurant already had data. If you relied on it, update, then restore the same file again.
+
+**Try it once before you need it**, on another computer or on a quiet day.
 
 ---
 
@@ -150,11 +162,12 @@ After restoring, restart ElGatoMenu:
 ./elgatomenu update
 ```
 
-Always back up first. The update command:
-1. Pulls the latest version from GitHub
-2. Rebuilds the web app
-3. Restarts all services
-4. Applies database changes from new versions (`supabase/migrations/002…` onward — safe to run more than once) and brings `docker/kong.yml` up to date
+Coming from 0.3.0 or earlier, make the backup yourself, as above. From 0.4.0 on, `update` makes it. The update command:
+1. Saves a backup
+2. Pulls the latest version from GitHub
+3. Rebuilds the web app
+4. Restarts all services
+5. Applies database changes from new versions (`supabase/migrations/002…` onward — safe to run more than once) and brings `docker/kong.yml` up to date
 
 Staff may need to sign in again after updating to 0.2.0 (their old login tokens had no role).
 

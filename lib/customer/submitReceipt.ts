@@ -7,9 +7,9 @@ import { ensureReceiptsBucket } from './receiptsBucket'
 export async function submitReceipt(formData: FormData): Promise<Result> {
   const orderId = formData.get('orderId') as string | null
   const imageFile = formData.get('image') as File | null
-  const submittedVia = (formData.get('submittedVia') as string | null) ?? 'upload'
+  const submittedVia = formData.get('submittedVia') === 'share_target' ? 'share_target' : 'upload'
 
-  if (!orderId || !imageFile) {
+  if (!orderId || !(imageFile instanceof File)) {
     return { status: 400, body: { error: 'Missing orderId or image' } }
   }
 
@@ -24,7 +24,7 @@ export async function submitReceipt(formData: FormData): Promise<Result> {
 
   const { data: order, error: orderErr } = await supabase
     .from('orders')
-    .select('id, status, total, payment_method')
+    .select('id, status, total, payment_method, created_at')
     .eq('id', orderId)
     .single()
 
@@ -32,7 +32,10 @@ export async function submitReceipt(formData: FormData): Promise<Result> {
   if (order.payment_method === 'cash' || order.payment_method === 'card') {
     return { status: 422, body: { error: 'In-person orders do not require a receipt' } }
   }
-  if (order.status !== 'pending_payment') {
+  // The clock ran out while the customer was in their bank's app: the money is
+  // already sent, so take the receipt and let staff decide.
+  const late = order.status === 'expired' && Date.now() - Date.parse(order.created_at) < 3 * 3600_000
+  if (order.status !== 'pending_payment' && !late) {
     return { status: 422, body: { error: 'Order is not awaiting payment' } }
   }
 

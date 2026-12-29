@@ -1,52 +1,19 @@
 import { redirect } from 'next/navigation'
 import DashShell from '@/components/dashboard/DashShell'
-import { cookies } from 'next/headers'
-import { createServerClient } from '@supabase/ssr'
-import { createServiceClient, AUTH_COOKIE } from '@/lib/supabase/server'
 import { getRestaurant } from '@/lib/restaurant'
-import { getProfile } from '@/lib/getProfile'
+import { guardPage } from '@/lib/guard'
+import { activeOrders } from '@/lib/orders/server'
 import KitchenDashboard from '@/components/dashboard/KitchenDashboard'
 
 export const dynamic = 'force-dynamic'
 
 export default async function KitchenPage() {
-  const cookieStore = await cookies()
-  const supabaseAuth = createServerClient(
-    process.env.SUPABASE_INTERNAL_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookieOptions: AUTH_COOKIE,
-      cookies: {
-        getAll() { return cookieStore.getAll() },
-        setAll(cookiesToSet) {
-          try {
-            cookiesToSet.forEach(({ name, value, options }) => cookieStore.set(name, value, options))
-          } catch { /* headers already sent */ }
-        },
-      },
-    }
-  )
-
-  const { data: { user } } = await supabaseAuth.auth.getUser()
-  if (!user) redirect('/dashboard/login')
-
-  const [restaurant, profile] = await Promise.all([getRestaurant(), getProfile()])
-
-  if (!restaurant.kitchen_enabled) redirect('/dashboard')
-
-  // Require kitchen access
-  if (profile && !profile.is_admin && !profile.can_kitchen) redirect('/dashboard')
-
-  const supabase = createServiceClient()
-  const { data: orders } = await supabase
-    .from('orders')
-    .select('*, order_items(*)')
-    .eq('status', 'verified')
-    .order('created_at', { ascending: true })
-
+  const staff = await guardPage('kitchen')
+  const restaurant = await getRestaurant()
+  if (!restaurant.kitchen_enabled) redirect(staff.is_admin || staff.can_payment ? '/dashboard' : '/dashboard/sin-acceso')
   return (
     <DashShell>
-      <KitchenDashboard restaurant={restaurant} initialOrders={orders ?? []} />
+      <KitchenDashboard restaurant={restaurant} initialOrders={await activeOrders()} />
     </DashShell>
   )
 }

@@ -83,6 +83,10 @@ export async function POST(req: Request) {
     .select()
     .single()
 
-  if (error) return Response.json({ error: 'User created but profile insert failed: ' + error.message }, { status: 500 })
+  if (error) {
+    // An account without a profile counts as the owner: take it back
+    await fetch(`${supa_url}/auth/v1/admin/users/${newUser.id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${svc_key}`, apikey: svc_key } })
+    return Response.json({ error: 'No se pudo crear la cuenta: ' + error.message }, { status: 500 })
+  }
   return Response.json({ ...profile, email })
 }

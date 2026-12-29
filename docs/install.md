@@ -8,7 +8,7 @@ This guide walks you through installing ElGatoMenu and getting it ready for your
 
 ### The computer
 
-ElGatoMenu runs on any computer that stays on during service hours. It does not need an internet connection once it is installed — everything runs on your local network.
+ElGatoMenu runs on any computer that stays on during service hours. Once installed, everything runs on your local network.
 
 | | Minimum | Recommended |
 |---|---|---|
@@ -25,7 +25,7 @@ Customers access ElGatoMenu from their phones by connecting to the **same WiFi n
 
 - The computer gets a local address like `192.168.1.50`
 - Customers open `http://192.168.1.50:3000` in their phone browser
-- Nothing needs the internet during a service shift — only the initial install does
+- ElGatoMenu itself doesn't need the internet during service, only for the install and updates. Your customers' phones do need it to pay by DeUna or transfer (their own data, or your Wi-Fi)
 
 > **Tip:** Ask your router or internet provider to give the ElGatoMenu computer a fixed IP address. That way the URL never changes.
 
@@ -36,7 +36,7 @@ Customers access ElGatoMenu from their phones by connecting to the **same WiFi n
 Open a terminal on the computer and run:
 
 ```bash
-git clone https://github.com/youruser/elgatomenu
+git clone https://github.com/mnavas/elgatomenu
 cd elgatomenu
 ```
 
@@ -211,7 +211,22 @@ Click **Guardar cambios** when done.
 
 Click the **Carta** tab in the dashboard top bar.
 
-### Add categories first
+### The fast way: paste it
+
+If your menu is already typed in Word, WhatsApp or anywhere else, press **Pegar carta** and paste it: one dish per line with the price at the end; lines without a price become categories.
+
+```
+Platos fuertes
+Seco de pollo - con arroz y maduro 5.50
+Churrasco 8,50
+
+Bebidas
+Jugo natural $1.75
+```
+
+You see the result next to the text before anything is saved. Dishes you already have are skipped, never repriced.
+
+### Or one by one: categories first
 
 Click **+ Categoría**, type the name (e.g. "Entradas"), press Enter. Add one per section of your menu:
 
@@ -253,7 +268,9 @@ Customers scan a QR code at the table to open the menu.
 
 1. Open the **Código QR** tab in the dashboard.
 2. Leave **Número de mesa** empty for one code that works on every table, or type a table number to make that table's own code.
-3. Press **Imprimir**. Repeat for each table if you're making per-table codes.
+3. Press **Imprimir**.
+
+For per-table codes, use **Todas las mesas de una vez**: write how many tables you have and print one labelled code for each, ready to cut.
 
 A per-table code opens the menu with `?mesa=5` at the end of the link. At checkout the table number is already filled in, so customers can't type the wrong table.
 
@@ -267,7 +284,7 @@ Open the **Equipo** tab in the dashboard → **+ Añadir usuario**.
 
 Each staff member gets their own email and password, and you assign them access to the sections they need:
 - **Menú** — can edit items and prices
-- **Pagos** — can verify and reject orders in the dashboard
+- **Pagos** — can collect, verify and reject orders, and see **Ventas** and the daily close
 - **Cocina** — can see and complete orders in the kitchen screen
 
 See [admin.md](admin.md) for a full walkthrough of user management.

@@ -12,12 +12,14 @@ export default async function Home() {
     .from('categories')
     .select('*')
     .order('sort_order')
+    .order('name')
 
   const { data: menuItems } = await supabase
     .from('menu_items')
     .select('*')
     .eq('available', true)
     .order('sort_order')
+    .order('name')
 
   return (
     <MenuScreen

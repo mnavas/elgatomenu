@@ -28,6 +28,8 @@ function menuUrl(appUrl: string, table: string) {
 export default function ShareMenu({ restaurantName, appUrl }: Props) {
   const [table, setTable] = useState('')
   const [qrDataUrl, setQrDataUrl] = useState('')
+  const [tables, setTables] = useState('')
+  const [sheet, setSheet] = useState<{ table: string; src: string }[] | null>(null)
   const url = menuUrl(appUrl, table)
 
   useEffect(() => {
@@ -35,6 +37,22 @@ export default function ShareMenu({ restaurantName, appUrl }: Props) {
       .then(setQrDataUrl)
       .catch(() => showToast({ text: 'No se pudo generar el código QR', type: 'error' }))
   }, [url])
+
+  async function makeSheet() {
+    const n = Math.min(100, Math.max(0, parseInt(tables, 10) || 0))
+    if (!n) { showToast({ text: 'Escribe cuántas mesas tienes', type: 'error' }); return }
+    const codes = await Promise.all(Array.from({ length: n }, (_, i) => String(i + 1)).map(async t => ({
+      table: t, src: await QRCode.toDataURL(menuUrl(appUrl, t), { width: 480, margin: 1, color: { dark: '#1f1813', light: '#ffffff' } }),
+    })))
+    setSheet(codes)
+    // Wait for the codes to be on the page before the print window copies it
+    setTimeout(() => window.print(), 400)
+  }
+  useEffect(() => {
+    const done = () => setSheet(null)
+    window.addEventListener('afterprint', done)
+    return () => window.removeEventListener('afterprint', done)
+  }, [])
 
   async function copyUrl() {
     if (await copyText(url)) showToast({ text: 'Enlace copiado', type: 'success' })
@@ -50,15 +68,40 @@ export default function ShareMenu({ restaurantName, appUrl }: Props) {
         </p>
       </div>
 
+      <section className="card-soft flex flex-wrap items-end gap-3 p-5 print:hidden">
+        <div className="mr-auto min-w-52 flex-1">
+          <h2 className="font-display text-xl font-semibold text-zinc-900">Todas las mesas de una vez</h2>
+          <p className="text-sm text-zinc-600">Un código por mesa, seis por hoja, listos para recortar. El pedido ya llega con su número de mesa.</p>
+        </div>
+        <label className="text-xs font-medium text-zinc-600">¿Cuántas mesas?
+          <input value={tables} onChange={e => setTables(e.target.value.replace(/\D/g, '').slice(0, 3))} inputMode="numeric" placeholder="12"
+            className="mt-1 block h-11 w-24 rounded-xl border border-zinc-300 bg-white px-3 text-lg" />
+        </label>
+        <button type="button" onClick={makeSheet} className="btn-brand flex h-11 items-center gap-2 rounded-xl px-5 text-sm"><Icon name="print" className="h-4 w-4" />Imprimir todas</button>
+      </section>
+      {sheet && (
+        <div data-testid="qr-sheet" className="hidden grid-cols-2 gap-4 print:grid">
+          {sheet.map(c => (
+            <div key={c.table} className="break-inside-avoid rounded-2xl border border-dashed border-zinc-400 p-4 text-center">
+              <p className="font-display text-lg font-semibold">{restaurantName}</p>
+              <p className="font-display text-3xl font-semibold text-brand-600">Mesa {c.table}</p>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={c.src} alt={`Código QR de la mesa ${c.table}`} className="mx-auto h-44 w-44" />
+              <p className="text-xs">Escanea para ver la carta y pedir</p>
+            </div>
+          ))}
+        </div>
+      )}
+
       <label className="block print:hidden">
-        <span className="mb-1.5 block text-sm font-medium text-zinc-700">Número de mesa <span className="font-normal text-zinc-400">(opcional)</span></span>
+        <span className="mb-1.5 block text-sm font-medium text-zinc-700">O un solo código: número de mesa <span className="font-normal text-zinc-400">(opcional)</span></span>
         <input value={table} onChange={e => setTable(e.target.value)} inputMode="numeric" placeholder="Vacío = un código para todas las mesas"
           className="w-full rounded-2xl border border-zinc-300 bg-white px-4 py-3 text-[15px] shadow-sm focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-100" />
         <span className="mt-1.5 block text-xs text-zinc-500">Con número, el pedido ya llega con la mesa puesta. Imprime uno por mesa.</span>
       </label>
 
       {/* Printable card */}
-      <div className="card-soft mx-auto max-w-sm overflow-hidden rounded-3xl bg-white text-center ring-1 ring-zinc-200/70 print:shadow-none print:ring-0 [print-color-adjust:exact] [-webkit-print-color-adjust:exact]">
+      <div className={`card-soft mx-auto max-w-sm overflow-hidden ${sheet ? 'print:hidden' : ''} rounded-3xl bg-white text-center ring-1 ring-zinc-200/70 print:shadow-none print:ring-0 [print-color-adjust:exact] [-webkit-print-color-adjust:exact]`}>
         <div className="stage flex items-center justify-center gap-3 px-6 py-5">
           <CatMark className="h-10 w-10" />
           <h2 className="font-display text-2xl font-semibold">{restaurantName}</h2>
@@ -79,7 +122,7 @@ export default function ShareMenu({ restaurantName, appUrl }: Props) {
       <div className="flex gap-3 print:hidden">
         <button type="button" onClick={() => window.print()}
           className="btn-brand flex flex-1 items-center justify-center gap-2 rounded-2xl py-3 font-semibold text-white">
-          <Icon name="share" className="h-5 w-5" />Imprimir
+          <Icon name="print" className="h-5 w-5" />Imprimir
         </button>
         <button type="button" onClick={copyUrl}
           className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-white py-3 font-semibold text-zinc-700 ring-1 ring-zinc-300 transition hover:bg-zinc-50">

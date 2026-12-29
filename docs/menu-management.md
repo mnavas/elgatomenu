@@ -17,7 +17,8 @@ Categories are the sections of your menu (e.g. Entradas, Platos fuertes, Bebidas
 | Add a category | Click **+ Categoría**, type the name, press Enter |
 | Rename a category | Click ✏️ next to its name |
 | Delete a category | Click 🗑️ — dishes in that category are moved to "Sin categoría", not deleted |
-| Reorder | Drag (if enabled) or edit `sort_order` via Supabase Studio |
+| Reorder | Use the **˄ ˅** arrows next to its name |
+| Load many dishes at once | **Pegar carta**: paste your menu as text ([how](install.md#the-fast-way-paste-it)) |
 
 ### Dishes
 
@@ -29,7 +30,19 @@ Categories are the sections of your menu (e.g. Entradas, Platos fuertes, Bebidas
 | Add a photo | Edit the dish (✏️) → click **📷 Subir imagen** |
 | Change a photo | Same — uploading a new image replaces the old one |
 | Remove a photo | Edit the dish → click **Quitar imagen** |
+| Reorder | Use the **˄ ˅** arrows on the dish row |
 | Delete a dish permanently | Click 🗑️ on the dish row |
+
+### Options
+
+Edit a dish (✏️) to add groups of options, for example:
+
+| Group | Obligatorio elegir | Puede elegir varias | Choices |
+|---|---|---|---|
+| Término | yes | no | Medio, Bien cocido |
+| Extras | no | yes | Huevo (+0.75), Aguacate (+1.00) |
+
+The customer can't add the dish until the required ones are chosen. The extra price is added to the dish, and the kitchen sees every choice under the dish's name. Changing options never touches orders already placed. Customers can also leave a short note on any dish.
 
 ### Photos
 
@@ -53,7 +66,7 @@ The price a customer pays is calculated at the moment they confirm their order. 
 ### The formula
 
 ```
-Subtotal          = sum of (dish price × quantity)
+Subtotal          = sum of ((dish price + chosen extras) × quantity)
 IVA               = if IVA is "added on top": subtotal × IVA rate
                     if IVA is "included" or "off": $0.00
 Service fee       = (subtotal × service fee %) + service fee flat amount

@@ -3,6 +3,9 @@
 import { useState, useRef } from 'react'
 import Image from 'next/image'
 import type { Category, MenuItem } from '@/lib/types'
+import Icon from '@/components/ui/Icon'
+import OptionsEditor, { type DraftGroup } from './OptionsEditor'
+import PasteMenu from './PasteMenu'
 
 interface Props {
   initialCategories: Category[]
@@ -18,6 +21,7 @@ type EditingItem = {
   price: string
   emoji: string
   available: boolean
+  options: DraftGroup[]
 }
 
 const EMPTY_ITEM: EditingItem = {
@@ -28,6 +32,7 @@ const EMPTY_ITEM: EditingItem = {
   price: '',
   emoji: '',
   available: true,
+  options: [],
 }
 
 export default function MenuEditor({ initialCategories, initialItems, currencySymbol }: Props) {
@@ -41,6 +46,7 @@ export default function MenuEditor({ initialCategories, initialItems, currencySy
   // Item form
   const [editingItem, setEditingItem]     = useState<EditingItem | null>(null)
 
+  const [pasting, setPasting]   = useState(initialItems.length === 0)
   const [busy, setBusy]         = useState(false)
   const [error, setError]       = useState('')
   const [uploadingImg, setUploadingImg] = useState(false)
@@ -116,6 +122,18 @@ export default function MenuEditor({ initialCategories, initialItems, currencySy
     }
   }
 
+  // Moves a category or dish one place, and saves the new order
+  async function move(type: 'categories' | 'items', list: { id: string }[], index: number, by: -1 | 1) {
+    const ids = list.map(x => x.id)
+    const [id] = ids.splice(index, 1)
+    ids.splice(index + by, 0, id)
+    const place = new Map(ids.map((x, i) => [x, i]))
+    const sorted = <T extends { id: string; sort_order: number }>(all: T[]) => all.map(x => place.has(x.id) ? { ...x, sort_order: place.get(x.id)! } : x).sort((a, b) => a.sort_order - b.sort_order)
+    if (type === 'categories') setCategories(sorted); else setItems(sorted)
+    const res = await fetch('/api/menu/sort', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type, ids }) }).catch(() => null)
+    if (!res?.ok) setError('No se pudo guardar el orden. Recarga la página.')
+  }
+
   // ─── Item actions ────────────────────────────────────────────
 
   function startNewItem(categoryId: string | null) {
@@ -132,6 +150,7 @@ export default function MenuEditor({ initialCategories, initialItems, currencySy
       price:       String(item.price),
       emoji:       item.emoji ?? '',
       available:   item.available,
+      options:     (item.options ?? []).map(g => ({ ...g, choices: g.choices.map(c => ({ name: c.name, price: c.price ? String(c.price) : '' })) })),
     })
     setTimeout(() => itemNameRef.current?.focus(), 0)
   }
@@ -139,7 +158,7 @@ export default function MenuEditor({ initialCategories, initialItems, currencySy
   async function saveItem() {
     if (!editingItem) return
     const name  = editingItem.name.trim()
-    const price = parseFloat(editingItem.price)
+    const price = parseFloat(editingItem.price.replace(',', '.'))
     if (!name) { setError('El nombre es requerido.'); return }
     if (isNaN(price) || price < 0) { setError('Ingresa un precio válido.'); return }
 
@@ -153,6 +172,7 @@ export default function MenuEditor({ initialCategories, initialItems, currencySy
         price,
         emoji:       editingItem.emoji.trim() || null,
         available:   editingItem.available,
+        options:     editingItem.options.map(g => ({ ...g, choices: g.choices.filter(c => c.name.trim()).map(c => ({ name: c.name, price: parseFloat(c.price.replace(',', '.')) || 0 })) })),
       }
       if (editingItem.id) {
         const res = await fetch(`/api/menu/items/${editingItem.id}`, {
@@ -278,9 +298,8 @@ export default function MenuEditor({ initialCategories, initialItems, currencySy
             <div className="relative mt-1">
               <span className="absolute left-2 top-1/2 -translate-y-1/2 text-sm text-zinc-400">{currencySymbol}</span>
               <input
-                type="number"
-                min="0"
-                step="0.01"
+                type="text"
+                inputMode="decimal"
                 value={editingItem.price}
                 onChange={e => setEditingItem(prev => prev && ({ ...prev, price: e.target.value }))}
                 placeholder="0.00"
@@ -301,7 +320,14 @@ export default function MenuEditor({ initialCategories, initialItems, currencySy
           />
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="flex items-center gap-2 text-xs font-medium text-zinc-500">Categoría
+            <select value={editingItem.category_id ?? ''} onChange={e => setEditingItem(prev => prev && ({ ...prev, category_id: e.target.value || null }))}
+              className="rounded-lg border border-zinc-300 bg-white px-2 py-2 text-sm text-zinc-900">
+              {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+              <option value="">Sin categoría</option>
+            </select>
+          </label>
           <button
             type="button"
             onClick={() => setEditingItem(prev => prev && ({ ...prev, available: !prev.available }))}
@@ -316,9 +342,11 @@ export default function MenuEditor({ initialCategories, initialItems, currencySy
           </button>
         </div>
 
+        <OptionsEditor groups={editingItem.options} sym={currencySymbol} onChange={options => setEditingItem(prev => prev && ({ ...prev, options }))} />
+
         {/* Photo hint for new items — upload becomes available once the item is saved */}
         {!editingItem.id && (
-          <p className="text-xs text-zinc-500">💡 Guarda el plato para poder subirle una foto.</p>
+          <p className="text-xs text-zinc-500">Guarda el plato para poder subirle una foto.</p>
         )}
 
         {/* Image upload — only shown when editing an existing (saved) item */}
@@ -361,7 +389,7 @@ export default function MenuEditor({ initialCategories, initialItems, currencySy
                   disabled={uploadingImg}
                   className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs text-zinc-600 hover:bg-zinc-50 disabled:opacity-50"
                 >
-                  {uploadingImg ? 'Subiendo…' : currentImage ? '📷 Cambiar imagen' : '📷 Subir imagen'}
+                  {uploadingImg ? 'Subiendo…' : currentImage ? 'Cambiar imagen' : 'Subir imagen'}
                 </button>
               </div>
             </div>
@@ -428,24 +456,31 @@ export default function MenuEditor({ initialCategories, initialItems, currencySy
             </>
           ) : (
             <>
-              <h2 className="flex-1 text-xs font-semibold uppercase tracking-wide text-zinc-500">
+              <h2 className="flex-1 font-display text-xl font-semibold text-zinc-900">
                 {catName}
               </h2>
               {cat && (
                 <>
+                  {([-1, 1] as const).map(by => {
+                    const i = categories.indexOf(cat)
+                    return (
+                      <button key={by} disabled={!categories[i + by]} onClick={() => move('categories', categories, i, by)} aria-label={`${by < 0 ? 'Subir' : 'Bajar'} ${catName}`}
+                        className="grid h-9 w-9 place-items-center rounded-lg text-zinc-500 hover:bg-white hover:text-zinc-900 disabled:opacity-25"><Icon name={by < 0 ? 'up' : 'down'} className="h-4 w-4" /></button>
+                    )
+                  })}
                   <button
                     onClick={() => startEditCat(cat)}
-                    title="Renombrar"
-                    className="rounded p-1 text-zinc-400 hover:text-zinc-700"
+                    title="Renombrar" aria-label={`Renombrar ${cat.name}`}
+                    className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-zinc-500 hover:bg-zinc-100 hover:text-zinc-700"
                   >
-                    ✏️
+                    <Icon name="edit" className="h-4 w-4" />
                   </button>
                   <button
                     onClick={() => deleteCat(cat)}
-                    title="Eliminar categoría"
-                    className="rounded p-1 text-zinc-400 hover:text-red-500"
+                    title="Eliminar categoría" aria-label={`Eliminar la categoría ${cat.name}`}
+                    className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-zinc-500 hover:bg-zinc-100 hover:text-red-500"
                   >
-                    🗑️
+                    <Icon name="trash" className="h-4 w-4" />
                   </button>
                 </>
               )}
@@ -455,7 +490,7 @@ export default function MenuEditor({ initialCategories, initialItems, currencySy
 
         {/* Items */}
         <div className="space-y-1.5">
-          {sectionItems.map(item => {
+          {sectionItems.map((item, index) => {
             const isEditingThisItem = editingItem?.id === item.id
 
             if (isEditingThisItem) {
@@ -465,8 +500,14 @@ export default function MenuEditor({ initialCategories, initialItems, currencySy
             return (
               <div
                 key={item.id}
-                className="flex items-center gap-3 rounded-xl border border-zinc-200 bg-white px-3 py-2.5"
+                className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-zinc-200 bg-white px-3 py-2.5 sm:flex-nowrap"
               >
+                <span className="flex shrink-0 flex-col">
+                  {([-1, 1] as const).map(by => (
+                    <button key={by} disabled={!sectionItems[index + by]} onClick={() => move('items', sectionItems, index, by)} aria-label={`${by < 0 ? 'Subir' : 'Bajar'} ${item.name}`}
+                      className="grid h-6 w-7 place-items-center text-zinc-400 hover:text-zinc-900 disabled:opacity-25"><Icon name={by < 0 ? 'up' : 'down'} className="h-3.5 w-3.5" /></button>
+                  ))}
+                </span>
                 {item.image_url ? (
                   <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-lg border border-zinc-100">
                     <Image src={item.image_url} alt={item.name} fill className="object-cover" unoptimized />
@@ -474,13 +515,14 @@ export default function MenuEditor({ initialCategories, initialItems, currencySy
                 ) : item.emoji ? (
                   <span className="text-xl leading-none">{item.emoji}</span>
                 ) : null}
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 basis-40">
                   <p className={`truncate text-sm font-medium ${item.available ? 'text-zinc-900' : 'text-zinc-400 line-through'}`}>
                     {item.name}
                   </p>
                   {item.description && (
-                    <p className="truncate text-xs text-zinc-400">{item.description}</p>
+                    <p className="truncate text-xs text-zinc-500">{item.description}</p>
                   )}
+                  {item.options?.length > 0 && <p className="truncate text-xs text-brand-700">{item.options.map(o => `${o.name} (${o.choices.length})`).join(' · ')}</p>}
                 </div>
                 <span className="shrink-0 text-sm font-semibold text-zinc-700">
                   {currencySymbol}{Number(item.price).toFixed(2)}
@@ -488,27 +530,27 @@ export default function MenuEditor({ initialCategories, initialItems, currencySy
                 <button
                   onClick={() => toggleAvailable(item)}
                   title={item.available ? 'Marcar no disponible' : 'Marcar disponible'}
-                  className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium transition-colors ${
+                  className={`shrink-0 rounded-full px-3 py-2 text-xs font-medium transition-colors ${
                     item.available
                       ? 'bg-brand-100 text-brand-700 hover:bg-brand-200'
-                      : 'bg-zinc-100 text-zinc-400 hover:bg-zinc-200'
+                      : 'bg-zinc-200 text-zinc-600 hover:bg-zinc-300'
                   }`}
                 >
-                  {item.available ? 'Activo' : 'Oculto'}
+                  {item.available ? 'Activo' : 'Agotado'}
                 </button>
                 <button
                   onClick={() => startEditItem(item)}
-                  title="Editar"
-                  className="shrink-0 rounded p-1 text-zinc-400 hover:text-zinc-700"
+                  title="Editar" aria-label={`Editar ${item.name}`}
+                  className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-zinc-500 hover:bg-zinc-100 hover:text-zinc-700"
                 >
-                  ✏️
+                  <Icon name="edit" className="h-4 w-4" />
                 </button>
                 <button
                   onClick={() => deleteItem(item)}
-                  title="Eliminar"
-                  className="shrink-0 rounded p-1 text-zinc-400 hover:text-red-500"
+                  title="Eliminar" aria-label={`Eliminar ${item.name}`}
+                  className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-zinc-500 hover:bg-zinc-100 hover:text-red-500"
                 >
-                  🗑️
+                  <Icon name="trash" className="h-4 w-4" />
                 </button>
               </div>
             )
@@ -538,20 +580,20 @@ export default function MenuEditor({ initialCategories, initialItems, currencySy
   const uncategorized = items.filter(i => i.category_id === null)
 
   return (
-    <div className="mx-auto max-w-2xl px-4 py-8 space-y-6">
+    <div className="mx-auto max-w-4xl px-4 py-7 space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-3xl font-semibold text-zinc-900">Carta</h1>
           <p className="mt-1 text-sm text-zinc-500">Los cambios se ven en la carta de tus clientes al instante.</p>
         </div>
-        <button
-          onClick={startNewCat}
-          className="btn-brand rounded-xl px-4 py-2 text-sm"
-        >
-          + Categoría
-        </button>
+        <div className="flex gap-2">
+          {!pasting && <button onClick={() => setPasting(true)} className="flex items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-zinc-700 ring-1 ring-zinc-300 hover:ring-zinc-400"><Icon name="paste" className="h-4 w-4" />Pegar carta</button>}
+          <button onClick={startNewCat} className="btn-brand rounded-xl px-4 py-2 text-sm">+ Categoría</button>
+        </div>
       </div>
+
+      {pasting && <PasteMenu sym={currencySymbol} onClose={() => setPasting(false)} onDone={(c, i) => { setCategories(c); setItems(i); setPasting(false) }} />}
 
       {/* New category form */}
       {editingCatId === 'new' && (
@@ -587,7 +629,7 @@ export default function MenuEditor({ initialCategories, initialItems, currencySy
       )}
 
       {/* Empty state */}
-      {categories.length === 0 && uncategorized.length === 0 && editingCatId !== 'new' && (
+      {categories.length === 0 && uncategorized.length === 0 && editingCatId !== 'new' && !pasting && (
         <div className="rounded-xl border-2 border-dashed border-zinc-200 py-16 text-center space-y-4">
           <div>
             <p className="text-zinc-400">La carta está vacía.</p>

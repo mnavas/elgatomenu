@@ -3,34 +3,18 @@
 import Link from 'next/link'
 import Icon from '@/components/ui/Icon'
 
-interface Props {
-  nameConfigured: boolean
-  menuHasItems: boolean
-}
+export interface SetupState { name: boolean; menu: boolean; payment: boolean }
 
-export default function SetupChecklist({ nameConfigured, menuHasItems }: Props) {
+export default function SetupChecklist({ state }: { state: SetupState }) {
   const steps = [
-    {
-      done: nameConfigured,
-      href: '/dashboard/settings',
-      icon: 'settings' as const,
-      title: 'Configura tu restaurante',
-      desc: 'Ponle nombre a tu restaurante y configura cómo te pagan los clientes.',
-    },
-    {
-      done: menuHasItems,
-      href: '/dashboard/menu',
-      icon: 'menu' as const,
-      title: 'Crea tu carta',
-      desc: 'Agrega categorías y platos con precios y fotos.',
-    },
-    {
-      done: false,
-      href: '/dashboard/share',
-      icon: 'share' as const,
-      title: 'Comparte el menú con tus clientes',
-      desc: 'Imprime el código QR y colócalo en las mesas.',
-    },
+    { done: state.menu, href: '/dashboard/menu', icon: 'menu', title: 'Pon tu carta',
+      desc: 'Pégala como texto desde Word o WhatsApp, o escribe plato por plato.' },
+    { done: state.name && state.payment, href: '/dashboard/settings', icon: 'wallet', title: 'Cómo te pagan',
+      desc: 'Tu QR de DeUna o tu cuenta del banco, y si cobras antes o después de comer.' },
+    { done: false, href: '/dashboard/share', icon: 'share', title: 'Imprime los códigos QR',
+      desc: 'Uno por mesa, todos en la misma hoja.' },
+    { done: false, href: '/', icon: 'phone', title: 'Haz un pedido de prueba',
+      desc: 'Abre tu carta como cliente y pide algo. Al recibir el primer pedido, esta lista desaparece.' },
   ]
   const firstPending = steps.findIndex(s => !s.done)
 
@@ -48,6 +32,7 @@ export default function SetupChecklist({ nameConfigured, menuHasItems }: Props) 
         {steps.map((step, i) => (
           <li key={step.href}>
             <Link
+              target={step.href === '/' ? '_blank' : undefined}
               href={step.href}
               className={`flex items-center gap-3 rounded-2xl border bg-white px-4 py-3 transition ${
                 i === firstPending

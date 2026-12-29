@@ -1,18 +1,6 @@
-import { cookies } from 'next/headers'
-import { createServerClient } from '@supabase/ssr'
-import { createServiceClient, AUTH_COOKIE } from '@/lib/supabase/server'
-
-async function getUser() {
-  const cookieStore = await cookies()
-  const supabase = createServerClient(
-    process.env.SUPABASE_INTERNAL_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    { cookieOptions: AUTH_COOKIE,
-      cookies: { getAll() { return cookieStore.getAll() }, setAll() {} } }
-  )
-  const { data: { user } } = await supabase.auth.getUser()
-  return user
-}
+import { cleanOptions } from '@/lib/orders/lines'
+import { createServiceClient } from '@/lib/supabase/server'
+import { requireStaff } from '@/lib/auth'
 
 export async function GET() {
   const supabase = createServiceClient()
@@ -26,10 +14,13 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  const user = await getUser()
-  if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 })
+  const { denied } = await requireStaff('menu')
+  if (denied) return denied
 
-  const body = await req.json()
+  const body = await req.json().catch(() => null)
+  if (!body?.name?.trim() || !(Number(body.price) >= 0 && Number(body.price) < 10000)) return Response.json({ error: 'Escribe el nombre y un precio válido.' }, { status: 422 })
+  const options = cleanOptions(body.options)
+  if ('error' in options) return Response.json(options, { status: 422 })
   const supabase = createServiceClient()
   const { data, error } = await supabase
     .from('menu_items')
@@ -40,6 +31,7 @@ export async function POST(req: Request) {
       price:        body.price,
       emoji:        body.emoji?.trim() || null,
       available:    body.available ?? true,
+      options,
       sort_order:   body.sort_order ?? 0,
     })
     .select()

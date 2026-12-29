@@ -3,7 +3,6 @@
 import { useEffect, useState, useCallback } from 'react'
 import Link from 'next/link'
 import type { Restaurant, Order } from '@/lib/types'
-import { createClient } from '@/lib/supabase/client'
 import DeUnaQR from './DeUnaQR'
 import SipiPayment from './SipiPayment'
 import TransferPayment from './TransferPayment'
@@ -22,16 +21,17 @@ interface Props {
 export default function PaymentScreen({ restaurant, order: initialOrder }: Props) {
   const [order, setOrder] = useState<Order>(initialOrder)
   const sym = restaurant.currency_symbol ?? '$'
-  const [submitted, setSubmitted] = useState(
-    initialOrder.status !== 'pending_payment'
-  )
+  const [submitted, setSubmitted] = useState(!['pending_payment', 'expired'].includes(initialOrder.status))
   const [timeLeft, setTimeLeft] = useState<number | null>(null)
 
   // Cash and card are both in-person payments: no receipt, no countdown
   const isInPersonPayment = order.payment_method === 'cash' || order.payment_method === 'card'
 
+  // Paying after eating: no countdown, and the kitchen is already cooking
+  const atEnd = restaurant.payment_policy === 'at_end'
+
   useEffect(() => {
-    if (isInPersonPayment) return // in-person orders don't show a countdown
+    if (isInPersonPayment || atEnd) return // no countdown
     const expiresAt = new Date(order.expires_at).getTime()
     function tick() {
       const diff = Math.max(0, Math.floor((expiresAt - Date.now()) / 1000))
@@ -40,51 +40,43 @@ export default function PaymentScreen({ restaurant, order: initialOrder }: Props
     tick()
     const id = setInterval(tick, 1000)
     return () => clearInterval(id)
-  }, [order.expires_at, isInPersonPayment])
+  }, [order.expires_at, isInPersonPayment, atEnd])
 
-  const supabase = createClient()
+  // Check the order every few seconds until it's settled
   useEffect(() => {
-    const channel = supabase
-      .channel(`order-${order.id}`)
-      .on(
-        'postgres_changes',
-        { event: 'UPDATE', schema: 'public', table: 'orders', filter: `id=eq.${order.id}` },
-        payload => setOrder(payload.new as Order)
-      )
-      .subscribe()
-    return () => { supabase.removeChannel(channel) }
-  }, [order.id, supabase])
-
-  // Fallback to live updates: check the order every few seconds until it's settled
-  useEffect(() => {
-    if (['rejected', 'expired', 'completed'].includes(order.status)) return
+    if (['rejected', 'completed'].includes(order.status)) return
     const iv = setInterval(async () => {
       try {
         const res = await fetch(`/api/orders/${order.id}`, { cache: 'no-store' })
         if (!res.ok) return
         const fresh = await res.json() as Partial<Order>
-        if (fresh.status && fresh.status !== order.status) setOrder(prev => ({ ...prev, ...fresh }))
+        if (fresh.status !== order.status || fresh.ready_at !== order.ready_at) setOrder(prev => ({ ...prev, ...fresh }))
       } catch { /* offline for a moment: try again next tick */ }
-    }, 4000)
+    }, 3000)
     return () => clearInterval(iv)
-  }, [order.id, order.status])
+  }, [order.id, order.status, order.ready_at])
 
-  const handleReceiptSubmitted = useCallback(() => setSubmitted(true), [])
+  const handleReceiptSubmitted = useCallback(() => {
+    setSubmitted(true)
+    setOrder(prev => ({ ...prev, status: 'receipt_received' }))
+  }, [])
 
-  const expired = !isInPersonPayment && (order.status === 'expired' || (timeLeft !== null && timeLeft === 0 && !submitted))
+  const expired = order.status === 'expired' || (!isInPersonPayment && timeLeft === 0 && !submitted)
   const warnExpiry = !isInPersonPayment && timeLeft !== null && timeLeft <= 120 && timeLeft > 0 && !submitted
 
   if (expired) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-4 p-6 text-center">
-        <span className="grid h-20 w-20 place-items-center rounded-3xl bg-white text-5xl shadow-soft animate-pop">⏰</span>
-        <h1 className="font-display text-2xl font-semibold text-zinc-900">El tiempo se agotó</h1>
-        <p className="text-zinc-500 max-w-xs">No recibimos tu comprobante de pago antes de que expirara el pedido. Vuelve al menú para hacer un nuevo pedido.</p>
-        <Link
-          href="/"
-          className="btn-brand rounded-2xl px-6 py-3 text-sm"
-        >
-          Volver al menú y pedir de nuevo
+      <div className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-5 p-6 text-center">
+        <span className="mx-auto grid h-20 w-20 place-items-center rounded-3xl bg-white text-5xl shadow-soft animate-pop">⏰</span>
+        <h1 className="font-display text-2xl font-semibold text-zinc-900">Se acabó el tiempo del pedido #{order.order_number}</h1>
+        {!isInPersonPayment && (
+          <div className="space-y-3 text-left">
+            <p className="text-center text-zinc-600"><strong>¿Ya pagaste?</strong> No pagues otra vez: envía tu comprobante y el restaurante lo revisa.</p>
+            <ReceiptUpload orderId={order.id} onSubmitted={handleReceiptSubmitted} />
+          </div>
+        )}
+        <Link href="/" className={isInPersonPayment ? 'btn-brand rounded-2xl px-6 py-3 text-sm' : 'text-sm font-medium text-brand-700 underline'}>
+          {isInPersonPayment ? 'Volver a la carta' : 'No pagué: volver a la carta'}
         </Link>
       </div>
     )
@@ -121,6 +113,13 @@ export default function PaymentScreen({ restaurant, order: initialOrder }: Props
         </div>
       )}
 
+      {atEnd && order.status === 'pending_payment' && (
+        <>
+          <OrderStatusTimeline order={order} atEnd />
+          <p className="px-2 text-center text-sm text-zinc-600">Pagas cuando termines de comer{isInPersonPayment ? ': pide la cuenta al mesero o acércate a la caja.' : '. Cuando quieras pagar, hazlo aquí:'}</p>
+        </>
+      )}
+
       {/* Show payment UI until verified/rejected, then show timeline only */}
       {!isVerifiedOrRejected && !submitted && (
         <>
@@ -139,10 +138,10 @@ export default function PaymentScreen({ restaurant, order: initialOrder }: Props
           {order.payment_method === 'transfer' && (
             <TransferPayment restaurant={restaurant} total={order.total} />
           )}
-          {order.payment_method === 'cash' && (
+          {order.payment_method === 'cash' && !atEnd && (
             <CashPayment orderNumber={order.order_number} total={order.total} currencySymbol={sym} />
           )}
-          {order.payment_method === 'card' && (
+          {order.payment_method === 'card' && !atEnd && (
             <CardPayment orderNumber={order.order_number} total={order.total} currencySymbol={sym} />
           )}
 
@@ -158,8 +157,9 @@ export default function PaymentScreen({ restaurant, order: initialOrder }: Props
 
       {/* Status timeline — shown after submission or once order has moved past pending */}
       {(submitted || order.status !== 'pending_payment') && (
-        <OrderStatusTimeline order={order} />
+        <OrderStatusTimeline order={order} atEnd={atEnd} />
       )}
+      <Link href="/" className="block rounded-2xl bg-white py-3 text-center text-sm font-semibold text-brand-700 ring-1 ring-zinc-200">Pedir algo más</Link>
       </div>
     </div>
   )

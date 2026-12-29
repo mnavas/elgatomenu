@@ -7,6 +7,8 @@ import { calcBreakdown } from '@/lib/pricing'
 import { Button } from '@/components/ui/Button'
 import OrderTypeSelector from './OrderTypeSelector'
 import { getOrCreateSessionId } from '@/lib/session'
+import { currentTable, rememberTable } from '@/lib/cart'
+import { Stepper } from '@/components/menu/ItemSheet'
 import { showToast } from '@/components/ui/Toast'
 import Icon from '@/components/ui/Icon'
 
@@ -47,21 +49,22 @@ interface Props {
   restaurant: Restaurant
   cart: CartItem[]
   onClose: () => void
+  onChange: (key: string, by: number) => void
+  onStale: () => void
   onOrderCreated: (orderId: string) => void
 }
 
-export default function OrderSummary({ restaurant, cart, onClose, onOrderCreated }: Props) {
+export default function OrderSummary({ restaurant, cart, onClose, onChange, onStale, onOrderCreated }: Props) {
   const [orderType, setOrderType] = useState<OrderType>('mesa')
   // A table's own QR code opens the menu with ?mesa=N: start with that table filled in
-  const [tableNumber, setTableNumber] = useState(() =>
-    typeof window === 'undefined' ? '' : (new URLSearchParams(window.location.search).get('mesa') ?? '').slice(0, 10))
+  const [tableNumber, setTableNumber] = useState(currentTable)
   const [tableError, setTableError] = useState(false)
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(
     restaurant.accepted_payment_methods[0] ?? 'cash'
   )
   const [loading, setLoading] = useState(false)
 
-  const rawSubtotal = cart.reduce((s, c) => s + Number(c.price) * c.quantity, 0)
+  const rawSubtotal = cart.reduce((s, c) => s + c.unitPrice * c.quantity, 0)
   const { subtotal, taxAmount, serviceFeeAmount, total } = calcBreakdown(rawSubtotal, restaurant)
   const methods = restaurant.accepted_payment_methods
 
@@ -82,20 +85,28 @@ export default function OrderSummary({ restaurant, cart, onClose, onOrderCreated
           orderType,
           tableNumber: orderType === 'mesa' ? tableNumber.trim() : undefined,
           paymentMethod,
-          items: cart.map(c => ({ menuItemId: c.id, quantity: c.quantity })),
+          items: cart.map(c => ({ menuItemId: c.id, quantity: c.quantity, options: c.chosen.map(o => ({ group: o.group, choice: o.choice })), notes: c.note || undefined })),
         }),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error ?? 'Error al crear pedido')
+      if (!res.ok) {
+        if (/unavailable or invalid|Falta elegir|solo una opción/.test(data.error ?? '')) {
+          showToast({ text: 'La carta acaba de cambiar. Revisa tu pedido.', type: 'error' })
+          onStale()
+          return
+        }
+        throw new Error(/^[A-Z][a-z]+ (to|method|one)/.test(data.error ?? '') || res.status >= 500 ? 'No pudimos enviar tu pedido. Intenta de nuevo.' : data.error)
+      }
+      if (orderType === 'mesa') rememberTable(tableNumber.trim())
       onOrderCreated(data.orderId)
     } catch (err) {
-      showToast({ text: (err as Error).message, type: 'error' })
+      showToast({ text: err instanceof TypeError ? 'Sin conexión. Revisa el WiFi e intenta de nuevo.' : (err as Error).message, type: 'error' })
       setLoading(false)
     }
   }
 
   const sym = restaurant.currency_symbol ?? '$'
-  const submitLabel = `Confirmar pedido — ${sym}${total.toFixed(2)}`
+  const submitLabel = `${restaurant.payment_policy === 'at_end' ? 'Enviar a cocina' : 'Confirmar pedido'} — ${sym}${total.toFixed(2)}`
 
   return (
     <div className="fixed inset-0 z-30 flex flex-col bg-crema bg-tile animate-rise">
@@ -111,10 +122,14 @@ export default function OrderSummary({ restaurant, cart, onClose, onOrderCreated
         <div className="card-soft p-4">
         <div className="space-y-2.5">
           {cart.map(item => (
-            <div key={item.id} className="flex items-center gap-3 text-sm">
-              <span className="grid h-7 min-w-7 place-items-center rounded-lg bg-brand-50 px-1.5 font-semibold text-brand-700">{item.quantity}×</span>
-              <span className="flex-1 text-zinc-800">{item.name}</span>
-              <span className="font-medium text-zinc-900 tabular-nums">{sym}{(item.price * item.quantity).toFixed(2)}</span>
+            <div key={item.key} className="flex items-center gap-3 text-sm">
+              <span className="min-w-0 flex-1">
+                <span className="block font-medium text-zinc-900">{item.name}</span>
+                {item.chosen.length > 0 && <span className="block text-xs text-zinc-500">{item.chosen.map(c => c.choice).join(' · ')}</span>}
+                {item.note && <span className="block text-xs font-medium text-amber-800">{item.note}</span>}
+                <span className="font-medium text-brand-700 tabular-nums">{sym}{(item.unitPrice * item.quantity).toFixed(2)}</span>
+              </span>
+              <Stepper qty={item.quantity} name={item.name} onMinus={() => onChange(item.key, -1)} onPlus={() => onChange(item.key, 1)} />
             </div>
           ))}
         </div>
@@ -156,7 +171,7 @@ export default function OrderSummary({ restaurant, cart, onClose, onOrderCreated
         />
         </Step>
 
-        <Step n={3} title="¿Cómo pagas?">
+        <Step n={3} title={restaurant.payment_policy === 'at_end' ? '¿Cómo vas a pagar? (al final)' : '¿Cómo pagas?'}>
 
         {/* Payment method — single accepted method shows as a fixed row */}
         {methods.length === 1 && (

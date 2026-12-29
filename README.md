@@ -1,18 +1,22 @@
 # ElGatoMenu
 
-Self-hosted restaurant ordering and payment web app. One installation = one restaurant. Customers browse the menu on their phones, place orders, and pay digitally. The owner gets a real-time dashboard to verify receipts and manage orders.
+QR ordering for small restaurants whose customers pay by DeUna, bank transfer or cash. It runs on the restaurant's own computer: one installation = one restaurant.
 
-**No commissions. No cloud dependency. One command to install.**
+Customers scan the code on their table and order from their phone. The kitchen sees the order at once. Staff collect per table, and at closing time ElGatoMenu lists every digital payment of the day so you can tick it off against your bank: **a receipt photo can be faked, your bank statement can't**.
+
+**No commissions, no monthly fee. The screens are in Spanish.**
 
 <p>
 <img src="docs/screenshots/menu.png" width="200" alt="Customer menu">
 <img src="docs/screenshots/order.png" width="200" alt="Order summary">
-<img src="docs/screenshots/pay.png" width="200" alt="Paying by transfer">
-<img src="docs/screenshots/ready.png" width="200" alt="Order ready">
+<img src="docs/screenshots/options.png" width="200" alt="Choosing options and leaving a note">
+<img src="docs/screenshots/at-end.png" width="200" alt="Order in the kitchen, paid at the end">
 </p>
 <p>
-<img src="docs/screenshots/orders.png" width="400" alt="Staff dashboard">
+<img src="docs/screenshots/orders.png" width="400" alt="Open tables and orders">
 <img src="docs/screenshots/kitchen.png" width="400" alt="Kitchen board">
+<img src="docs/screenshots/sales.png" width="400" alt="Sales and daily close">
+<img src="docs/screenshots/paste.png" width="400" alt="Pasting a menu as text">
 </p>
 
 ---
@@ -20,7 +24,7 @@ Self-hosted restaurant ordering and payment web app. One installation = one rest
 ## Quick start
 
 ```bash
-git clone https://github.com/youruser/elgatomenu
+git clone https://github.com/mnavas/elgatomenu
 cd elgatomenu
 ./elgatomenu install
 ```
@@ -47,18 +51,32 @@ The wizard asks three questions (your network URL, restaurant name, and owner em
 
 ## What it does
 
-- **Customer menu** — browse dishes by category with photos, prices, and tax labels
-- **Cart and checkout** — choose dine-in or takeout, select payment method, see full price breakdown (subtotal + IVA + service charge)
-- **Digital payments** — DeUna QR, Sipi, bank transfer: amount auto-copied to clipboard, 15-min countdown, receipt upload
-- **In-person payments** — cash and card orders go straight to the kitchen queue; staff verifies after collecting
-- **OCR fraud detection** — Tesseract.js reads every receipt, checks for duplicate transaction IDs and reused image files
-- **Real-time dashboard** — new orders appear instantly with their dishes; see the receipt photo, verify or reject with one click
-- **Kitchen board** — a dark, big-type screen for a kitchen tablet; paid orders arrive live, oldest first, with a wait timer
-- **Live order status for customers** — their page moves from "paid" to "ready" by itself
-- **Phone app support** — a small customer API (`/api/app/*`) for the ElGatoMenu phone app: scan the QR to add the restaurant, then order, pay and track
-- **QR codes** — print one for the whole room or one per table; a table's own code fills in the table number at checkout
-- **Menu editor** — add/edit/delete categories and dishes, upload photos, toggle availability instantly
-- **Settings** — restaurant info, payment methods and account details, tax rate, service charge
+**For customers** (no app, no account)
+- Menu by category with photos, options ("Término", "Extras" with their own price) and a note per dish ("sin cebolla")
+- Dine-in or take-away; DeUna, Sipi, bank transfer, cash or card. The amount is copied for them
+- Their page follows the order until it's ready
+
+**For the staff**
+- Orders arrive live, with a bell. Unpaid tables show as open bills: collect the whole table in one step, with the change worked out
+- Pay first (the kitchen starts when the payment is confirmed) or pay at the end (the kitchen starts at once)
+- Receipt photos are read automatically (amount, transaction number) and flagged when reused
+- Kitchen board for a tablet, oldest first, with a wait timer and an undo
+- Printable order ticket for a receipt printer or any other
+
+**For the owner**
+- **Ventas**: sales of any day by payment method, hour and dish; the last 7 days; CSV export for a spreadsheet
+- **Daily close**: tick each digital payment against the bank, count the cash, see what's missing
+- Paste a whole menu as text from Word or WhatsApp
+- A QR code per table, all on the same sheet
+- Staff accounts limited to the menu, payments or the kitchen
+- Backups with the photos included, and a restore that saves what you have first
+
+### What it doesn't do
+
+- **It doesn't issue invoices or notas de venta (SRI).** The ticket is an internal order slip and says so. Keep your current invoicing.
+- **It isn't connected to any bank.** Reading a receipt catches reused photos and wrong amounts, not a well-made fake. Checking your bank is what settles it.
+- **Customers must be on the restaurant's Wi-Fi**, unless you put the server on the internet yourself. To pay by DeUna or transfer, their phones also need internet.
+- No delivery, stock or table reservations.
 
 ---
 
@@ -84,7 +102,7 @@ can also use the ElGatoMenu phone app. They scan the restaurant's QR code
 (the same code that opens the web menu), and the restaurant is saved in the app: they order,
 pay and follow the order from there, and can add several restaurants. The app talks only to
 this server, through the customer API described in [docs/app-api.md](docs/app-api.md); it
-needs ElGatoMenu 0.3.0 or later.
+needs ElGatoMenu 0.3.0 or later (0.4.0 for options and notes).
 
 <p>
 <img src="docs/screenshots/app-restaurants.png" width="200" alt="Phone app: saved restaurants">
@@ -102,10 +120,10 @@ needs ElGatoMenu 0.3.0 or later.
 ./elgatomenu start        Start all containers
 ./elgatomenu stop         Stop all containers
 ./elgatomenu restart      Restart all containers
-./elgatomenu update       Pull latest version and rebuild
+./elgatomenu update       Back up, pull the latest version and rebuild
 ./elgatomenu logs         Live logs (Ctrl+C to stop)
 ./elgatomenu status       Show container status
-./elgatomenu backup       Back up the database
+./elgatomenu backup       Save the database and the photos to one file
 ./elgatomenu restore      Restore from a backup file
 ./elgatomenu hostname     List all network URLs
 ./elgatomenu add-owner    Create an owner login account
@@ -133,6 +151,19 @@ needs ElGatoMenu 0.3.0 or later.
 
 ---
 
+## Development
+
+```bash
+npm ci
+npm run lint && npx tsc --noEmit && npm test     # also run by CI on every push
+```
+
+The tests in `tests/e2e/` run a whole service (orders, permissions, close, screens) against
+a **test installation**, and wipe its menu and orders. They refuse to run unless the owner is
+`owner@example.com`. See the first lines of each file.
+
+---
+
 ## Repository layout
 
 ```
@@ -150,12 +181,17 @@ elgatomenu/
 ├── lib/
 │   ├── restaurant.ts             getRestaurant() — cached single row fetch
 │   ├── pricing.ts                calcBreakdown() — tax and service fee formula
+│   ├── auth.ts                   requireStaff() — who may call which route
+│   ├── orders/                   An order's rules: prices, options, kitchen, payment
+│   ├── sales.ts                  The day's totals and the close
+│   ├── menuPaste.ts              Reads a menu pasted as text
 │   ├── types.ts                  TypeScript interfaces
 │   ├── session.ts                Anonymous session ID management
 │   ├── supabase/                 Client and server Supabase clients
 │   ├── ocr/                      Tesseract.js OCR pipeline
 │   └── fraud/                    Duplicate detection logic
 ├── supabase/migrations/          SQL migration files (run in order on fresh installs)
+├── tests/                        Rules (unit) and whole-service tests
 ├── docker/                       Kong config and template
 ├── docs/                         User and developer documentation
 ├── docker-compose.yml

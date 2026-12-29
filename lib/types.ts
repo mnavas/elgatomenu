@@ -45,6 +45,7 @@ export interface Restaurant {
   // Display flags
   show_price_breakdown: boolean
   kitchen_enabled: boolean
+  timezone: string
   created_at: string
 }
 
@@ -64,11 +65,26 @@ export interface MenuItem {
   image_url: string | null
   available: boolean
   sort_order: number
+  options: OptionGroup[]
 }
 
+/** One line of the cart: the same dish with other options or another note is another line. */
 export interface CartItem extends MenuItem {
+  key: string
   quantity: number
+  chosen: ChosenOption[]
+  note: string
+  unitPrice: number
 }
+
+export interface OptionGroup {
+  name: string
+  required: boolean
+  multiple: boolean
+  choices: { name: string; price: number }[]
+}
+
+export interface ChosenOption { group: string; choice: string; price: number }
 
 export interface Order {
   id: string
@@ -84,6 +100,13 @@ export interface Order {
   total: number
   notes: string | null
   verified_by: string | null
+  paid_at: string | null
+  ready_at: string | null
+  override_reason: string | null
+  cancel_reason: string | null
+  bank_checked_at: string | null
+  tax_rate: number | null
+  tax_included: boolean | null
   expires_at: string
   created_at: string
   updated_at: string
@@ -112,6 +135,8 @@ export interface OrderItem {
   price: number
   quantity: number
   subtotal: number
+  options: ChosenOption[]
+  notes: string | null
 }
 
 export interface Receipt {
@@ -125,6 +150,7 @@ export interface Receipt {
   ocr_status: OcrStatus
   is_duplicate: boolean
   duplicate_of_order_id: string | null
+  duplicate_of?: { order_number: number; status: OrderStatus } | null
   submitted_via: 'upload' | 'share_target' | null
   created_at: string
 }

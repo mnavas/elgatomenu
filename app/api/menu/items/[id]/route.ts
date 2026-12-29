@@ -1,29 +1,23 @@
-import { cookies } from 'next/headers'
-import { createServerClient } from '@supabase/ssr'
-import { createServiceClient, AUTH_COOKIE } from '@/lib/supabase/server'
+import { createServiceClient } from '@/lib/supabase/server'
+import { requireStaff, pickFields } from '@/lib/auth'
+import { cleanOptions } from '@/lib/orders/lines'
 import { NextRequest } from 'next/server'
-
-async function getUser() {
-  const cookieStore = await cookies()
-  const supabase = createServerClient(
-    process.env.SUPABASE_INTERNAL_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    { cookieOptions: AUTH_COOKIE,
-      cookies: { getAll() { return cookieStore.getAll() }, setAll() {} } }
-  )
-  const { data: { user } } = await supabase.auth.getUser()
-  return user
-}
 
 export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const user = await getUser()
-  if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 })
+  const { denied } = await requireStaff('menu')
+  if (denied) return denied
 
   const { id } = await params
-  const body = await req.json()
+  const body = pickFields(await req.json().catch(() => null), ['category_id', 'name', 'description', 'price', 'emoji', 'available', 'sort_order', 'options'])
+  if ('price' in body && !(Number(body.price) >= 0 && Number(body.price) < 10000)) return Response.json({ error: 'Ingresa un precio válido.' }, { status: 422 })
+  if ('options' in body) {
+    const options = cleanOptions(body.options)
+    if ('error' in options) return Response.json(options, { status: 422 })
+    body.options = options
+  }
   const supabase = createServiceClient()
   const { data, error } = await supabase
     .from('menu_items')
@@ -39,8 +33,8 @@ export async function DELETE(
   _req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const user = await getUser()
-  if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 })
+  const { denied } = await requireStaff('menu')
+  if (denied) return denied
 
   const { id } = await params
   const supabase = createServiceClient()

@@ -1,6 +1,5 @@
-import { cookies } from 'next/headers'
-import { createServerClient } from '@supabase/ssr'
-import { createServiceClient, AUTH_COOKIE } from '@/lib/supabase/server'
+import { createServiceClient } from '@/lib/supabase/server'
+import { requireStaff } from '@/lib/auth'
 import { clearRestaurantCache } from '@/lib/restaurant'
 import { NextRequest } from 'next/server'
 
@@ -8,18 +7,6 @@ const BUCKET = 'menu-images'
 const QR_COLUMNS = { deuna: 'deuna_qr_url', sipi: 'sipi_qr_url' } as const
 
 type QrMethod = keyof typeof QR_COLUMNS
-
-async function getUser() {
-  const cookieStore = await cookies()
-  const supabase = createServerClient(
-    process.env.SUPABASE_INTERNAL_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    { cookieOptions: AUTH_COOKIE,
-      cookies: { getAll() { return cookieStore.getAll() }, setAll() {} } }
-  )
-  const { data: { user } } = await supabase.auth.getUser()
-  return user
-}
 
 async function ensureBucket(supabase: ReturnType<typeof createServiceClient>) {
   const { error } = await supabase.storage.createBucket(BUCKET, {
@@ -38,8 +25,8 @@ function parseMethod(raw: unknown): QrMethod | null {
 }
 
 export async function POST(req: NextRequest) {
-  const user = await getUser()
-  if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 })
+  const { denied } = await requireStaff('admin')
+  if (denied) return denied
 
   const formData = await req.formData()
   const method = parseMethod(formData.get('method'))
@@ -80,8 +67,8 @@ export async function POST(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
-  const user = await getUser()
-  if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 })
+  const { denied } = await requireStaff('admin')
+  if (denied) return denied
 
   const method = parseMethod(req.nextUrl.searchParams.get('method'))
   if (!method) return Response.json({ error: 'Invalid payment method' }, { status: 400 })

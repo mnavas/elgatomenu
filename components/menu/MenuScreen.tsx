@@ -1,10 +1,14 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import type { Restaurant, Category, MenuItem, CartItem } from '@/lib/types'
+import type { Restaurant, Category, ChosenOption, MenuItem, CartItem } from '@/lib/types'
 import MenuCategory from './MenuCategory'
 import CartBar from './CartBar'
+import ItemSheet from './ItemSheet'
+import MyOrders from './MyOrders'
+import { currentTable, loadCart, makeLine, rememberOrder, saveCart } from '@/lib/cart'
+import { showToast } from '@/components/ui/Toast'
 import OrderSummary from '@/components/order/OrderSummary'
 import Icon from '@/components/ui/Icon'
 
@@ -19,31 +23,64 @@ export default function MenuScreen({ restaurant, categories, menuItems }: Props)
   const [showSummary, setShowSummary] = useState(false)
   const router = useRouter()
 
+  const [open, setOpen] = useState<MenuItem | null>(null)
+  const [loaded, setLoaded] = useState(false)
+  const closeSheet = useCallback(() => setOpen(null), [])
+
+  useEffect(() => {
+    currentTable() // remembers the table in the QR for later orders
+    /* eslint-disable react-hooks/set-state-in-effect -- the cart is kept on the phone, which the server can't read */
+    setCart(loadCart(menuItems))
+    setLoaded(true)
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (loaded) saveCart(cart) }, [cart, loaded])
+
+  function addLine(item: MenuItem, chosen: ChosenOption[], note: string, quantity: number) {
+    const line = makeLine(item, chosen, note, quantity)
+    setCart(prev => prev.some(c => c.key === line.key)
+      ? prev.map(c => c.key === line.key ? { ...c, quantity: Math.min(50, c.quantity + quantity) } : c)
+      : [...prev, line])
+  }
+
+  // "+" on a plain dish adds it at once; a dish with options opens to ask
   function addItem(item: MenuItem) {
-    setCart(prev => {
-      const existing = prev.find(c => c.id === item.id)
-      if (existing) return prev.map(c => c.id === item.id ? { ...c, quantity: c.quantity + 1 } : c)
-      return [...prev, { ...item, quantity: 1 }]
-    })
+    if (item.options?.length) setOpen(item)
+    else addLine(item, [], '', 1)
+  }
+
+  function changeLine(key: string, by: number) {
+    setCart(prev => prev.map(c => c.key === key ? { ...c, quantity: Math.min(50, c.quantity + by) } : c).filter(c => c.quantity > 0))
   }
 
   function removeItem(itemId: string) {
-    setCart(prev => {
-      const existing = prev.find(c => c.id === itemId)
-      if (!existing) return prev
-      if (existing.quantity === 1) return prev.filter(c => c.id !== itemId)
-      return prev.map(c => c.id === itemId ? { ...c, quantity: c.quantity - 1 } : c)
-    })
+    const last = cart.findLast(c => c.id === itemId)
+    if (last) changeLine(last.key, -1)
   }
 
   function getQty(itemId: string) {
-    return cart.find(c => c.id === itemId)?.quantity ?? 0
+    return cart.reduce((s, c) => c.id === itemId ? s + c.quantity : s, 0)
   }
 
-  async function handleOrderCreated(orderId: string) {
-    setShowSummary(false)
+  function handleOrderCreated(orderId: string) {
+    rememberOrder(orderId)
+    saveCart([])
     router.push(`/pay/${orderId}`)
   }
+
+  // A dish ran out while they were choosing: show today's menu, keep the rest of the cart
+  function handleStale() {
+    router.refresh()
+    setShowSummary(false)
+  }
+  useEffect(() => {
+    if (!loaded) return
+    const gone = cart.filter(c => !menuItems.some(m => m.id === c.id))
+    if (gone.length) {
+      setCart(prev => prev.filter(c => menuItems.some(m => m.id === c.id))) // eslint-disable-line react-hooks/set-state-in-effect -- the menu changed under the cart
+      showToast({ text: `Se acabó: ${gone.map(g => g.name).join(', ')}`, type: 'error' })
+    }
+  }, [menuItems]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const itemsByCategory = categories.map(cat => ({
     category: cat,
@@ -118,6 +155,7 @@ export default function MenuScreen({ restaurant, categories, menuItems }: Props)
       )}
 
       <div className="px-4 pt-5 space-y-8">
+        <MyOrders atEnd={restaurant.payment_policy === 'at_end'} />
         {itemsByCategory.length === 0 && uncategorized.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 text-center gap-3">
             <span className="grid h-20 w-20 place-items-center rounded-3xl bg-white text-5xl shadow-soft">🍽️</span>
@@ -135,6 +173,7 @@ export default function MenuScreen({ restaurant, categories, menuItems }: Props)
                 restaurant={restaurant}
                 getQty={getQty}
                 onAdd={addItem}
+                onOpen={setOpen}
                 onRemove={removeItem}
               />
             ))}
@@ -146,6 +185,7 @@ export default function MenuScreen({ restaurant, categories, menuItems }: Props)
                 restaurant={restaurant}
                 getQty={getQty}
                 onAdd={addItem}
+                onOpen={setOpen}
                 onRemove={removeItem}
               />
             )}
@@ -157,11 +197,18 @@ export default function MenuScreen({ restaurant, categories, menuItems }: Props)
         <CartBar cart={cart} restaurant={restaurant} onOpen={() => setShowSummary(true)} />
       )}
 
-      {showSummary && (
+      {open && (
+        <ItemSheet item={open} sym={restaurant.currency_symbol ?? '$'} onClose={closeSheet}
+          onAdd={(chosen, note, qty) => { addLine(open, chosen, note, qty); setOpen(null) }} />
+      )}
+
+      {showSummary && cart.length > 0 && (
         <OrderSummary
           restaurant={restaurant}
           cart={cart}
           onClose={() => setShowSummary(false)}
+          onChange={changeLine}
+          onStale={handleStale}
           onOrderCreated={handleOrderCreated}
         />
       )}

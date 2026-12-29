@@ -22,11 +22,14 @@ export async function getProfile(): Promise<StaffProfile | null> {
   if (!user) return null
 
   const supabase = createServiceClient()
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('staff_profiles')
     .select('*')
     .eq('user_id', user.id)
-    .single()
+    .maybeSingle()
+
+  // A database hiccup is not "no profile": never hand out admin because a lookup failed
+  if (error) return null
 
   if (!data) {
     // No profile row → original install user → treat as admin

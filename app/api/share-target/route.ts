@@ -42,7 +42,7 @@ export async function POST(req: NextRequest) {
     return Response.redirect(`${process.env.NEXT_PUBLIC_APP_URL}/?error=upload_failed`, 303)
   }
 
-  await supabase.from('orders').update({ notes: `staged:${stagingPath}` }).eq('id', order.id)
+  await supabase.from('orders').update({ staged_receipt: stagingPath }).eq('id', order.id)
 
   return Response.redirect(
     `${process.env.NEXT_PUBLIC_APP_URL}/pay/${order.id}?shared=1`,

@@ -7,14 +7,22 @@ import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { showToast } from '@/components/ui/Toast'
 import Icon from '@/components/ui/Icon'
+import ItemLines from './ItemLines'
+import { inKitchen, isInPerson, isPaid } from '@/lib/orders/flow'
+
+export interface OrderActions {
+  verify: (o: Order, extra?: { reason?: string; seenInBank?: boolean }) => Promise<boolean>
+  reject: (o: Order, reason?: string) => Promise<boolean>
+  ready: (o: Order) => Promise<boolean>
+  collect: (orders: Order[]) => void
+}
 
 interface Props {
   order: Order
   policy: PaymentPolicy
   currencySymbol: string
   isNew?: boolean
-  onVerify: (id: string, overrideReason?: string) => void
-  onReject: (id: string) => void
+  actions: OrderActions
 }
 
 const METHOD_ICONS: Record<PaymentMethod, 'phone' | 'bank' | 'cash' | 'card'> = {
@@ -34,7 +42,7 @@ const borderColors: Record<string, string> = {
   fraud:            'border-l-red-600',
 }
 
-export default function OrderCard({ order, policy, currencySymbol, isNew, onVerify, onReject }: Props) {
+export default function OrderCard({ order, policy, currencySymbol, isNew, actions }: Props) {
   const sym = currencySymbol || '$'
   const receipt = order.receipt as Receipt | undefined
   const isDuplicate = receipt?.is_duplicate
@@ -45,8 +53,13 @@ export default function OrderCard({ order, policy, currencySymbol, isNew, onVeri
   const [loading, setLoading] = useState(false)
   const [zoom, setZoom] = useState(false)
 
+  const [asking, setAsking] = useState<'reject' | 'bank' | null>(null)
+  const [reason, setReason] = useState('')
+
   // Cash and card are both in-person: no receipt, staff verifies after collecting payment
-  const isInPersonPayment = order.payment_method === 'cash' || order.payment_method === 'card'
+  const isInPersonPayment = isInPerson(order.payment_method)
+  const paid = isPaid(order)
+  const cooking = inKitchen(order, policy)
 
   const canVerify =
     (isInPersonPayment && order.status === 'pending_payment') ||
@@ -58,28 +71,26 @@ export default function OrderCard({ order, policy, currencySymbol, isNew, onVeri
     receipt?.extracted_amount !== undefined &&
     Math.abs(Number(receipt.extracted_amount) - Number(order.total)) <= 0.01
 
-  async function handleVerify() {
+  async function run(job: () => Promise<boolean>) {
+    setLoading(true)
+    const ok = await job()
+    setLoading(false)
+    if (ok) { setShowOverride(false); setShowConfirm(false); setAsking(null) }
+  }
+
+  function handleVerify() {
+    if (isInPersonPayment) { actions.collect([order]); return }
     if (isDuplicate && !showOverride) { setShowOverride(true); return }
     if (isDuplicate && !overrideInput.trim()) {
-      showToast({ text: 'Escribe el motivo para sobrepasar la alerta', type: 'error' }); return
+      showToast({ text: 'Escribe el motivo para aprobar un comprobante repetido', type: 'error' }); return
     }
-    // Require inline confirmation for digital payments to prevent misclicks
-    if (!isInPersonPayment && !isDuplicate && !showConfirm) { setShowConfirm(true); return }
-    setLoading(true)
-    onVerify(order.id, isDuplicate ? overrideInput : undefined)
-    setLoading(false)
-    setShowOverride(false)
-    setShowConfirm(false)
+    // One more tap for digital payments, to prevent misclicks
+    if (!isDuplicate && !showConfirm) { setShowConfirm(true); return }
+    run(() => actions.verify(order, isDuplicate ? { reason: overrideInput } : undefined))
   }
 
-  async function handleReject() {
-    setLoading(true)
-    onReject(order.id)
-    setLoading(false)
-  }
-
-  // In at_end mode, flag orders still needing payment
-  const needsPaymentAtEnd = policy === 'at_end' && order.status === 'pending_payment' && !isInPersonPayment
+  const waitingDigital = !isInPersonPayment && order.status === 'pending_payment'
+  const minutes = Math.max(0, Math.floor((Date.now() - new Date(order.created_at).getTime()) / 60000)) // eslint-disable-line react-hooks/purity -- refreshed with every read of the list
 
   return (
     <div
@@ -101,28 +112,20 @@ export default function OrderCard({ order, policy, currencySymbol, isNew, onVeri
             </div>
             {order.payment_method && (
               <span className="inline-flex items-center gap-1.5 text-xs text-zinc-500">
-                <Icon name={METHOD_ICONS[order.payment_method]} className="h-3.5 w-3.5" /> {PAYMENT_METHOD_LABELS[order.payment_method]}
+                <Icon name={METHOD_ICONS[order.payment_method]} className="h-3.5 w-3.5" /> {PAYMENT_METHOD_LABELS[order.payment_method]} · {minutes < 1 ? 'ahora' : minutes < 90 ? `hace ${minutes} min` : `hace ${Math.round(minutes / 60)} h`}
               </span>
             )}
           </div>
           <div className="flex flex-wrap gap-1 justify-end">
             <OrderStatusBadge status={order.status} paymentMethod={order.payment_method} />
             {isDuplicate && <Badge variant="danger">Duplicado</Badge>}
-            {needsPaymentAtEnd && (
-              <Badge variant="warning">Por cobrar</Badge>
-            )}
+            {policy === 'at_end' && cooking && <Badge variant="info">En cocina</Badge>}
+            {order.ready_at && !paid && <Badge variant="success">Servido</Badge>}
           </div>
         </div>
 
         {/* Items */}
-        <ul className="text-sm text-zinc-700 space-y-1">
-          {(order.order_items ?? []).map(item => (
-            <li key={item.id} className="flex justify-between gap-3">
-              <span><span className="font-semibold text-brand-600">{item.quantity}×</span> {item.name}</span>
-              <span className="tabular-nums text-zinc-500">{sym}{(Number(item.price) * item.quantity).toFixed(2)}</span>
-            </li>
-          ))}
-        </ul>
+        <ItemLines items={order.order_items ?? []} currencySymbol={sym} />
 
         <div className="flex items-baseline justify-between border-t border-dashed border-zinc-200 pt-2.5">
           <span className="text-sm text-zinc-500">Total</span>
@@ -151,10 +154,11 @@ export default function OrderCard({ order, policy, currencySymbol, isNew, onVeri
 
         {/* OCR results (digital methods only) */}
         {receipt && receipt.ocr_status === 'done' && (
-          <div className={`rounded-xl p-3 space-y-1 text-xs ${amountMatch === false ? 'bg-red-50 border border-red-200' : 'bg-zinc-50'}`}>
+          <div className={`rounded-xl p-3 space-y-1 text-xs ${receipt.extracted_amount !== null && !amountMatch ? 'bg-red-50 border border-red-200' : 'bg-zinc-50'}`}>
             {receipt.extracted_tx_id && (
               <p className="text-zinc-600">Transacción: <span className="font-mono font-medium">{receipt.extracted_tx_id}</span></p>
             )}
+            {receipt.extracted_amount === null && <p className="text-amber-800">No encontramos el monto en la imagen. Ábrela y compáralo tú.</p>}
             {receipt.extracted_amount !== null && (
               <p className={`font-semibold ${amountMatch ? 'text-green-700' : 'text-red-700 text-sm'}`}>
                 Monto en el comprobante: {sym}{Number(receipt.extracted_amount).toFixed(2)}
@@ -176,7 +180,7 @@ export default function OrderCard({ order, policy, currencySymbol, isNew, onVeri
         {/* Fraud duplicate info */}
         {isDuplicate && receipt?.duplicate_of_order_id && (
           <div className="rounded-xl bg-red-50 px-3 py-2 text-xs text-red-700">
-            Comprobante ya usado en orden #{receipt.duplicate_of_order_id.slice(0, 8)}…
+            Este comprobante ya se usó en el pedido #{receipt.duplicate_of?.order_number ?? '—'}{receipt.duplicate_of?.status === 'rejected' ? ', que fue rechazado' : ''}.
           </div>
         )}
 
@@ -197,8 +201,8 @@ export default function OrderCard({ order, policy, currencySymbol, isNew, onVeri
         {/* Verify confirmation step for digital payments */}
         {showConfirm && !isDuplicate && (
           <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2.5 space-y-2">
-            <p className="text-xs font-semibold text-amber-800">¿Confirmar verificación?</p>
-            <p className="text-xs text-amber-700">El pedido pasa a cocina y no se puede deshacer.</p>
+            <p className="text-xs font-semibold text-amber-800">¿Ya viste el pago en tu banco?</p>
+            <p className="text-xs text-amber-700">Hazlo solo si ya ves el dinero en la app de tu banco: una captura se puede falsificar.</p>
             <div className="flex gap-2">
               <Button onClick={handleVerify} loading={loading} size="sm" className="flex-1">
                 Sí, verificar
@@ -210,34 +214,43 @@ export default function OrderCard({ order, policy, currencySymbol, isNew, onVeri
           </div>
         )}
 
+        {/* A digital order without a receipt used to be a dead end */}
+        {asking === 'bank' && (
+          <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2.5 space-y-2">
+            <p className="text-xs text-amber-800">El cliente no ha enviado su comprobante. Continúa solo si ya ves <strong>{sym}{Number(order.total).toFixed(2)}</strong> en la app de tu banco.</p>
+            <div className="flex gap-2">
+              <Button size="sm" className="flex-1" loading={loading} onClick={() => run(() => actions.verify(order, { seenInBank: true }))}>Sí, ya lo vi</Button>
+              <Button size="sm" variant="secondary" className="flex-1" onClick={() => setAsking(null)}>Volver</Button>
+            </div>
+          </div>
+        )}
+        {asking === 'reject' && (
+          <div className="space-y-2 rounded-xl bg-red-50 px-3 py-2.5">
+            <label className="block text-xs font-medium text-red-800">{paid ? 'Este pedido ya está cobrado. ¿Por qué lo anulas?' : '¿Por qué lo rechazas? (opcional; el cliente lo verá)'}
+              <input autoFocus value={reason} onChange={e => setReason(e.target.value)} maxLength={140} placeholder={paid ? 'Ej: se devolvió el dinero' : 'Ej: el monto no coincide'}
+                className="mt-1 w-full rounded-xl border border-red-200 bg-white px-3 py-2 text-sm font-normal text-zinc-900 focus:outline-none focus:ring-2 focus:ring-red-200" />
+            </label>
+            <div className="flex gap-2">
+              <Button size="sm" variant="danger" className="flex-1" loading={loading} disabled={paid && !reason.trim()} onClick={() => run(() => actions.reject(order, reason.trim() || undefined))}>{paid ? 'Anular pedido' : 'Rechazar pedido'}</Button>
+              <Button size="sm" variant="secondary" className="flex-1" onClick={() => setAsking(null)}>Volver</Button>
+            </div>
+          </div>
+        )}
+
         {/* Actions */}
-        {canVerify && !showConfirm && (
-          <div className="flex gap-2 pt-1">
-            <Button
-              onClick={handleVerify}
-              loading={loading}
-              size="sm"
-              variant={isDuplicate ? 'danger' : 'primary'}
-              className="flex-1"
-            >
-              {order.payment_method === 'cash'
-                ? 'Ya cobré en efectivo'
-                : order.payment_method === 'card'
-                  ? 'Ya cobré con tarjeta'
-                  : isDuplicate && !showOverride
-                    ? 'Aprobar de todos modos'
-                    : 'Pago correcto, a cocina'
-              }
-            </Button>
-            <Button
-              onClick={handleReject}
-              loading={loading}
-              size="sm"
-              variant="secondary"
-              className="flex-1"
-            >
-              Rechazar
-            </Button>
+        {!showConfirm && !asking && (
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            {canVerify && (
+              <Button onClick={handleVerify} loading={loading} size="sm" variant={isDuplicate ? 'danger' : 'primary'} className="min-h-10 flex-1">
+                {isInPersonPayment ? 'Cobrar' : isDuplicate && !showOverride ? 'Aprobar de todos modos' : policy === 'upfront' ? 'Pago correcto, a cocina' : 'Pago correcto'}
+              </Button>
+            )}
+            {waitingDigital && <Button size="sm" variant="secondary" className="min-h-10 flex-1" onClick={() => setAsking('bank')}>Ya vi el pago</Button>}
+            {waitingDigital && <Button size="sm" variant="secondary" className="min-h-10 flex-1" onClick={() => actions.collect([order])}>Paga en caja</Button>}
+            {cooking && <Button size="sm" variant={paid ? 'primary' : 'secondary'} className="min-h-10 flex-1" loading={loading} onClick={() => run(() => actions.ready(order))}>Entregado</Button>}
+            <Button size="sm" variant="ghost" className="min-h-10" onClick={() => setAsking('reject')}>{paid ? 'Anular' : 'Rechazar'}</Button>
+            <a href={`/dashboard/ticket/${order.id}`} target="_blank" rel="noopener" title="Imprimir la comanda" aria-label={`Imprimir la comanda del pedido #${order.order_number}`}
+              className="grid h-10 w-10 place-items-center rounded-lg text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"><Icon name="print" className="h-5 w-5" /></a>
           </div>
         )}
       </div>
@@ -247,14 +260,14 @@ export default function OrderCard({ order, policy, currencySymbol, isNew, onVeri
 
 function OrderStatusBadge({ status, paymentMethod }: { status: string; paymentMethod: PaymentMethod | null }) {
   let pendingLabel = 'Esperando pago'
-  if (paymentMethod === 'cash') pendingLabel = 'Efectivo pendiente'
-  else if (paymentMethod === 'card') pendingLabel = 'Tarjeta pendiente'
+  if (paymentMethod === 'cash') pendingLabel = 'Por cobrar en efectivo'
+  else if (paymentMethod === 'card') pendingLabel = 'Por cobrar con tarjeta'
 
   const map: Record<string, { label: string; variant: 'default' | 'success' | 'warning' | 'danger' | 'info' }> = {
     pending_payment:  { label: pendingLabel,     variant: 'default' },
     receipt_received: { label: 'Por verificar',  variant: 'warning' },
-    ocr_processing:   { label: 'Procesando',     variant: 'info' },
-    verified:         { label: 'Verificado',      variant: 'success' },
+    ocr_processing:   { label: 'Leyendo comprobante',     variant: 'info' },
+    verified:         { label: 'Pagado',      variant: 'success' },
     rejected:         { label: 'Rechazado',       variant: 'danger' },
   }
   const config = map[status] ?? { label: status, variant: 'default' }

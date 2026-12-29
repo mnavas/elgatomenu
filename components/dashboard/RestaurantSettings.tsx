@@ -14,6 +14,7 @@ const ALL_METHODS: { method: PaymentMethod; desc: string }[] = [
   { method: 'card',     desc: 'Tarjeta / datáfono' },
 ]
 
+const TIMEZONES = [['America/Guayaquil', 'Ecuador continental'], ['Pacific/Galapagos', 'Galápagos'], ['America/Bogota', 'Colombia'], ['America/Lima', 'Perú'], ['America/Mexico_City', 'México (centro)'], ['America/Guatemala', 'Guatemala'], ['Europe/Madrid', 'España']]
 const CURRENCY_PRESETS = ['$', 'S/', 'Q', '€']
 
 type TaxMode = 'none' | 'included' | 'added'
@@ -32,6 +33,9 @@ function initServiceFeeMode(r: Restaurant): ServiceFeeMode {
   if (!hasRate && hasFixed)  return 'fixed'
   return 'both'
 }
+
+// 0.125 → "12.5". Rounding here turned a 12.5% charge into 13% on the next save.
+const pct = (rate: number) => String(parseFloat((rate * 100).toFixed(2)))
 
 interface Props { restaurant: Restaurant }
 
@@ -53,8 +57,9 @@ export default function RestaurantSettings({ restaurant }: Props) {
     transfer_bank:           restaurant.transfer_bank ?? '',
     transfer_account_number: restaurant.transfer_account_number ?? '',
     transfer_account_name:   restaurant.transfer_account_name ?? '',
-    tax_rate:         restaurant.tax_rate === 0 ? '' : String(Math.round(restaurant.tax_rate * 100)),
-    service_fee_rate: restaurant.service_fee_rate === 0 ? '' : String(Math.round(restaurant.service_fee_rate * 100)),
+    timezone:         restaurant.timezone ?? 'America/Guayaquil',
+    tax_rate:         restaurant.tax_rate === 0 ? '' : pct(restaurant.tax_rate),
+    service_fee_rate: restaurant.service_fee_rate === 0 ? '' : pct(restaurant.service_fee_rate),
     service_fee_fixed: (restaurant.service_fee_fixed ?? 0) === 0 ? '' : String(restaurant.service_fee_fixed),
   })
   const [taxMode, setTaxMode]               = useState<TaxMode>(initTaxMode(restaurant))
@@ -190,6 +195,11 @@ export default function RestaurantSettings({ restaurant }: Props) {
           <Field label="Dirección"  value={form.address} onChange={v => set('address', v)} />
           <Field label="Teléfono"   value={form.phone}   onChange={v => set('phone', v)} />
           <Field label="RUC"        value={form.ruc}     onChange={v => set('ruc', v)} />
+          <label className="block text-sm font-medium text-zinc-700">Hora local <span className="font-normal text-zinc-500">(decide a qué día pertenece cada venta)</span>
+            <select value={form.timezone} onChange={e => set('timezone', e.target.value)} className="mt-1 block w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm font-normal text-zinc-900">
+              {[...new Set([...TIMEZONES.map(t => t[0]), form.timezone])].map(z => <option key={z} value={z}>{TIMEZONES.find(t => t[0] === z)?.[1] ?? z}</option>)}
+            </select>
+          </label>
         </div>
       </section>
 
@@ -205,8 +215,8 @@ export default function RestaurantSettings({ restaurant }: Props) {
         <ToggleCard
           active={form.kitchen_enabled}
           onClick={() => set('kitchen_enabled', !form.kitchen_enabled)}
-          label="Activar dashboard de cocina"
-          desc="Habilita una vista para que el equipo de cocina vea y marque los pedidos como listos."
+          label="Pantalla de cocina"
+          desc="Una pestaña con los pedidos en letra grande, para una tablet en la cocina. Sin ella, los pedidos se marcan como entregados desde Pedidos."
         />
       </section>
 
@@ -357,12 +367,12 @@ export default function RestaurantSettings({ restaurant }: Props) {
               }`}
             >
               <div className="text-sm font-semibold text-zinc-900">
-                {p === 'upfront' ? '🔒 Pago anticipado' : '🍽️ Pago al final'}
+                {p === 'upfront' ? 'Pago anticipado' : 'Pago al final'}
               </div>
               <div className="text-xs text-zinc-500 mt-1">
                 {p === 'upfront'
                   ? 'El cliente paga antes de que la cocina prepare el pedido.'
-                  : 'El cliente paga al terminar de comer.'}
+                  : 'La cocina empieza apenas piden. Cobras la cuenta de la mesa al terminar.'}
               </div>
             </button>
           ))}

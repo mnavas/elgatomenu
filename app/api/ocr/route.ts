@@ -27,7 +27,9 @@ export async function POST(req: NextRequest) {
   if (!receipt) return Response.json({ error: 'Receipt not found' }, { status: 404 })
 
   await supabase.from('receipts').update({ ocr_status: 'processing' }).eq('id', receiptId)
-  await supabase.from('orders').update({ status: 'ocr_processing' }).eq('id', receipt.order_id)
+  // Every change below only applies while the receipt is still being read: staff may
+  // have accepted or rejected the order by eye in the meantime.
+  await supabase.from('orders').update({ status: 'ocr_processing' }).eq('id', receipt.order_id).eq('status', 'receipt_received')
 
   try {
     const { data: imageData, error: downloadErr } = await supabase.storage
@@ -65,13 +67,13 @@ export async function POST(req: NextRequest) {
       duplicate_of_order_id: duplicateOrderId,
     }).eq('id', receiptId)
 
-    await supabase.from('orders').update({ status: 'receipt_received' }).eq('id', receipt.order_id)
+    await supabase.from('orders').update({ status: 'receipt_received' }).eq('id', receipt.order_id).eq('status', 'ocr_processing')
 
     return Response.json({ success: true, amountMatch, txId: parsed.txId })
   } catch (err) {
     console.error('[OCR] failed:', err)
     await supabase.from('receipts').update({ ocr_status: 'failed' }).eq('id', receiptId)
-    await supabase.from('orders').update({ status: 'receipt_received' }).eq('id', receipt.order_id)
+    await supabase.from('orders').update({ status: 'receipt_received' }).eq('id', receipt.order_id).eq('status', 'ocr_processing')
     return Response.json({ error: 'OCR failed' }, { status: 500 })
   }
 }

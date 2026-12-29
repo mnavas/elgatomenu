@@ -12,8 +12,8 @@ export default function DeUnaQR({ restaurant }: { restaurant: Restaurant }) {
           className="mx-auto h-52 w-52 rounded-xl object-contain"
         />
       ) : (
-        <div className="mx-auto flex h-52 w-52 items-center justify-center rounded-xl bg-zinc-100 text-zinc-400 text-sm">
-          QR no configurado
+        <div className="mx-auto flex h-52 w-52 items-center justify-center rounded-xl bg-zinc-100 px-4 text-sm text-zinc-600">
+          Pide el código QR de pago en la caja
         </div>
       )}
       {restaurant.deuna_account_name && (

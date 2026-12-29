@@ -1,5 +1,57 @@
 # Changelog
 
+## 0.4.0 "De la mesa a la caja" — 2026-12-28
+
+From the table to the till: open bills per table, a daily close against the bank, dish
+options, and the doors that were left open, closed. **Update soon if you run 0.3.0**: see
+"Security".
+
+Coming from 0.3.0 or earlier: `./elgatomenu backup`, then `./elgatomenu update`. From this
+version on, `update` makes the backup itself.
+
+### New
+- **Ventas**, a page with any day's sales by payment method, hour and dish, the last seven
+  days, and a CSV for your accountant.
+- **Cuadre del día.** Tick each DeUna, Sipi or transfer payment as you see it in the bank;
+  whatever is left never arrived. Count the cash and see whether it matches.
+- **Open bills per table** with *pago al final*, collected in one step.
+- **Cobrar** works out the change, and records how the customer really paid.
+- **Options and notes per dish**: "Término", "Extras (+0.75)", "sin cebolla".
+- **Paste your menu** as text from Word or WhatsApp. Reorder categories and dishes with arrows.
+- **All the table QR codes on one print.** A printable order ticket.
+- **A bell** for new orders, **Deshacer** in the kitchen, and a clear sign when the
+  connection drops.
+- Customers see why an order was refused, find their open orders again from the menu, and can
+  still send a receipt when the time to pay ran out.
+- The customer app API carries options, notes, `ready_at` and `cancel_reason`.
+
+### Security
+- **Anyone on the Wi-Fi could write an order already marked as paid** straight into the
+  database with the public key every phone receives. Orders now go only through the server.
+- **Any staff account could change the DeUna account, the bank details, prices and settings**,
+  including a kitchen-only one. Every action now checks the person's permissions.
+- A failed lookup of someone's permissions counted as "admin". It now means no access.
+- Next.js 16.2.6 → 16.5.3 and its libraries: the old version had published
+  remote-code-execution flaws in image handling. `npm audit` reports nothing today.
+
+### Fixed
+- **`restore` said "Database restored" and restored nothing** when there was already data. It
+  now replaces everything in one step, saves what you have first, and checks the result.
+- **Backups had no photos.** They're included now.
+- **With *pago al final* the kitchen didn't see orders until they were paid**, and digital
+  orders expired in 15 minutes, while people were still eating.
+- "Cobrado hoy" dropped as orders were served, and used the browser's idea of "today".
+- Unpaid orders never expired. Without a kitchen screen, paid ones never left the list.
+- The reader took "exitosa" (from "Transacción exitosa") as the transaction number, so the
+  next honest receipt was flagged as reused.
+- The reason for approving a reused receipt wasn't saved, though the guide said it was.
+- A tax of 12.5 % turned into 13 % when saving the settings; changes took up to 30 seconds to
+  reach the menu.
+- Orders for millions of plates were accepted. The limit is 50 of each dish.
+
+### Removed
+- `supabase/seed.ts`, which wrote to a table that hasn't existed for several versions.
+
 ## 0.3.0 — 2026-12-20
 
 ElGatoMenu installed from a clean copy with `./elgatomenu install` (in isolation, with its
