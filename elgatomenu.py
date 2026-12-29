@@ -40,6 +40,10 @@ def _supports_color():
 
 _COLOR = _supports_color()
 
+for _stream in (sys.stdout, sys.stderr):          # ✓ and accents, also when Windows redirects the output
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+
 def _c(text, code): return f"\033[{code}m{text}\033[0m" if _COLOR else text
 def green(t):  return _c(t, "32")
 def yellow(t): return _c(t, "33")
@@ -57,6 +61,13 @@ def step(n, msg): print(f"\n{bold(str(n) + '.')} {msg}")
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
 HERE = Path(__file__).parent.resolve()
+
+# Files are always UTF-8 with Unix line endings: Windows would otherwise use its own.
+def _read(path) -> str:
+    return path.read_text(encoding="utf-8")
+
+def _write(path, text: str):
+    path.write_bytes(text.encode("utf-8"))
 
 def run(cmd, check=True):
     subprocess.run(cmd, shell=True, check=check, cwd=HERE)
@@ -197,6 +208,23 @@ def ensure_git():
         print(f"  Install Git from: {cyan('https://git-scm.com/downloads')}")
     sys.exit(1)
 
+def _get_latest():
+    """Bring this folder up to date: with git if it was cloned, else by download."""
+    if (HERE / ".git").exists():
+        ensure_git()
+        run("git pull origin main")
+        return
+    import shutil, tarfile, tempfile
+    info("Downloading the latest version…")
+    with tempfile.TemporaryDirectory() as tmp:
+        file = Path(tmp) / "latest.tar.gz"
+        subprocess.run(["curl", "-fsSL", "-o", str(file),
+                        "https://github.com/mnavas/elgatomenu/archive/refs/heads/main.tar.gz"], check=True)
+        with tarfile.open(file) as t:
+            t.extractall(tmp)
+        new = next(p for p in Path(tmp).iterdir() if p.is_dir())
+        shutil.copytree(new, HERE, dirs_exist_ok=True)   # your settings and data are not in it
+
 # ── Network ───────────────────────────────────────────────────────────────────
 
 def get_local_ips():
@@ -267,7 +295,7 @@ def _read_env_value(key: str) -> str:
     env = _env_file()
     if not env.exists():
         return ""
-    for line in env.read_text().splitlines():
+    for line in _read(env).splitlines():
         if line.startswith(f"{key}="):
             return line[len(key) + 1:].strip()
     return ""
@@ -304,6 +332,12 @@ def _parse_accepted_payments(raw: str) -> str:
         raw = "deuna,cash"
     methods = [m.strip() for m in raw.split(",") if m.strip()]
     return "{" + ",".join(methods) + "}"
+
+
+def _run_sql(sql: str):
+    subprocess.run(["docker", "compose", "exec", "-T", "db", "bash", "-c",
+                    "PGPASSWORD=$POSTGRES_PASSWORD psql -v ON_ERROR_STOP=1 -U postgres -d postgres"],
+                   input=sql.encode(), check=True, cwd=HERE)
 
 
 def cmd_seed():
@@ -347,7 +381,7 @@ def cmd_seed():
         f"  {_sql_str(transfer_bank)}, {_sql_str(transfer_num)}, {_sql_str(transfer_name)}"
         ") ON CONFLICT DO NOTHING;"
     )
-    run(f"docker compose exec -T db bash -c 'PGPASSWORD=$POSTGRES_PASSWORD psql -U postgres -d postgres -c \"{sql}\"'")
+    _run_sql(sql)
 
     # Also run an UPDATE in case the row already exists
     update_sql = (
@@ -359,7 +393,7 @@ def cmd_seed():
         f"  transfer_bank={_sql_str(transfer_bank)}, transfer_account_number={_sql_str(transfer_num)},"
         f"  transfer_account_name={_sql_str(transfer_name)};"
     )
-    run(f"docker compose exec -T db bash -c 'PGPASSWORD=$POSTGRES_PASSWORD psql -U postgres -d postgres -c \"{update_sql}\"'")
+    _run_sql(update_sql)
     ok(f"Restaurant row seeded: {bold(name)} — policy: {payment_policy} — methods: {accepted_raw}")
 
 
@@ -517,7 +551,7 @@ def cmd_install():
     print(f"  {dim('All secrets are saved in .env — keep that file private.')}")
 
     env_content = (
-        env_example.read_text()
+        _read(env_example)
         .replace("change-me-strong-password", postgres_password)
         .replace("change-me-at-least-32-chars-random-string", jwt_secret)
         .replace("change-me-random-string", ocr_secret)
@@ -545,7 +579,7 @@ def cmd_install():
         f"WEB_PORT={web_port}\nAPI_PORT={api_port}\nSTUDIO_PORT={studio_port}\nAPI_HTTPS_PORT={https_port}\n"
         f"HOST_LAN_IP={lan_ip}\n"
     )
-    env_file.write_text(env_content)
+    _write(env_file, env_content)
     try:
         os.chmod(env_file, 0o600)   # secrets: readable by you only
     except OSError:
@@ -555,8 +589,8 @@ def cmd_install():
     kong_template = HERE / "docker" / "kong.yml.template"
     kong_out      = HERE / "docker" / "kong.yml"
     if kong_template.exists():
-        kong_out.write_text(
-            kong_template.read_text()
+        _write(kong_out,
+            _read(kong_template)
             .replace("${SUPABASE_ANON_KEY}",   anon_key)
             .replace("${SUPABASE_SERVICE_KEY}", service_key)
         )
@@ -575,8 +609,9 @@ def cmd_install():
     db_initialized = True
     try:
         subprocess.run(
-            "docker compose exec -T db bash -c 'PGPASSWORD=$POSTGRES_PASSWORD psql -U postgres -d postgres'",
-            input=seed_sql.encode(), shell=True, check=True, cwd=HERE,
+            ["docker", "compose", "exec", "-T", "db",
+             "bash", "-c", "PGPASSWORD=$POSTGRES_PASSWORD psql -U postgres -d postgres"],
+            input=seed_sql.encode(), check=True, cwd=HERE,
         )
         ok("Database initialized.")
     except Exception as e:
@@ -671,13 +706,13 @@ def _patch_kong() -> bool:
     kong = HERE / "docker" / "kong.yml"
     if not kong.exists():
         return False
-    text = kong.read_text()
+    text = _read(kong)
     # Realtime needs to be called as "realtime-dev…" to find its tenant (live updates)
     fixed = text.replace("url: http://realtime:4000/socket/",
                          "url: http://realtime-dev.supabase-realtime:4000/socket/")
     if fixed == text:
         return False
-    kong.write_text(fixed)
+    _write(kong, fixed)
     ok("docker/kong.yml updated (live updates).")
     return True
 
@@ -690,10 +725,10 @@ def _fill_env_defaults():
     host = urlparse(_read_env_value("NEXT_PUBLIC_APP_URL")).hostname or ""
     if re.match(r"^\d+\.\d+\.\d+\.\d+$", host) and not host.startswith("127."):
         env = _env_file()
-        text = env.read_text()
+        text = _read(env)
         if not text.endswith("\n"):
             text += "\n"
-        env.write_text(text + f"\n# --- Network address (added by ./elgatomenu update) ---\nHOST_LAN_IP={host}\n")
+        _write(env, text + f"\n# --- Network address (added by ./elgatomenu update) ---\nHOST_LAN_IP={host}\n")
         ok(f"Saved the network address ({host}) for the startup links.")
 
 
@@ -710,8 +745,9 @@ def _apply_migrations():
             continue
         try:
             subprocess.run(
-                "docker compose exec -T -e PGOPTIONS=--client-min-messages=warning db bash -c 'PGPASSWORD=$POSTGRES_PASSWORD psql -q -v ON_ERROR_STOP=1 -U postgres -d postgres'",
-                input=f.read_bytes(), shell=True, check=True, cwd=HERE,
+                ["docker", "compose", "exec", "-T", "-e", "PGOPTIONS=--client-min-messages=warning", "db",
+             "bash", "-c", "PGPASSWORD=$POSTGRES_PASSWORD psql -q -v ON_ERROR_STOP=1 -U postgres -d postgres"],
+                input=f.read_bytes(), check=True, cwd=HERE,
                 stdout=subprocess.DEVNULL,
             )
             ok(f"Database: {f.name}")
@@ -722,29 +758,26 @@ def _apply_migrations():
 def cmd_update():
     print(f"\n{bold('ElGatoMenu — Update')}\n")
 
-    step(1, "Checking Git…")
-    ensure_git()
-
-    step(2, "Saving a backup and pulling the latest version…")
+    step(1, "Saving a backup and pulling the latest version…")
     try:
         ok(f"Backup: backups/{_backup('_before-update').name}")
     except (RuntimeError, OSError) as e:
         warn(f"No backup was made: {e}")
         if not ask_yes("Update anyway?", default=False):
             return
-    run("git pull origin main")
+    _get_latest()
 
-    step(3, "Rebuilding app image…")
+    step(2, "Rebuilding app image…")
     run("docker compose build elgatomenu")
 
-    step(4, "Restarting…")
+    step(3, "Restarting…")
     _fill_env_defaults()
     kong_changed = _patch_kong()
     run("docker compose up -d")
     if kong_changed:
         run("docker compose restart kong")
 
-    step(5, "Updating the database…")
+    step(4, "Updating the database…")
     _wait_for_supabase()
     _apply_migrations()
 
