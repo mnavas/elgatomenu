@@ -29,6 +29,8 @@ Customers scan the code on their table and order from their phone. The kitchen s
 2. [Download the ZIP](https://github.com/mnavas/elgatomenu/archive/refs/heads/main.zip), right-click it, choose **Extract All**, and put the folder where it can stay.
 3. Double-click **install.bat** and answer its questions. If Windows says it protected your PC, click **More info**, then **Run anyway**.
 
+**After that, on Windows:** open the folder, click its address bar, type `cmd` and press Enter. In the window that opens, type `elgatomenu start` (it prints the address to open), `elgatomenu stop` or `elgatomenu update`. After restarting the computer, just open Docker Desktop: the server comes back by itself, unless you had stopped it.
+
 **Mac**
 
 Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) and open it once. Then in Terminal:
