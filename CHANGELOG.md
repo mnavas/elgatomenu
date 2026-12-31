@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Phone app: an order can't be placed twice.** If the Wi-Fi fails just as an order is sent, sending it
+  again returns the same order instead of cooking everything twice.
+
 ## 0.4.1 — 2026-12-29 · Security
 
 **Update now: `./elgatomenu update`.** Your data stays.

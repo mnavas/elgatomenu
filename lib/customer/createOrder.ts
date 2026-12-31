@@ -13,6 +13,8 @@ export interface Result { status: number; body: Record<string, unknown> }
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function createOrder(body: any): Promise<Result> {
   const { sessionId, orderType, tableNumber, paymentMethod, items } = body
+  // Chosen by the phone, so sending again after a lost answer returns the same order
+  const orderId = typeof body.orderId === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(body.orderId) ? body.orderId : null
 
   if (typeof sessionId !== 'string' || !sessionId || sessionId.length > 100 || !orderType || !paymentMethod || !Array.isArray(items) || items.length === 0) {
     return { status: 400, body: { error: 'Missing required fields' } }
@@ -34,6 +36,15 @@ export async function createOrder(body: any): Promise<Result> {
   }
 
   const supabase = createServiceClient()
+
+  const already = async (): Promise<Result | null> => {
+    if (!orderId) return null
+    const { data } = await supabase.from('orders').select('id, order_number, total, expires_at')
+      .eq('id', orderId).eq('session_id', sessionId).maybeSingle()
+    return data && { status: 200, body: { orderId: data.id, orderNumber: data.order_number, total: data.total, expiresAt: data.expires_at } }
+  }
+  const before = await already()
+  if (before) return before
 
   const menuItemIds = [...new Set(items.map((i: { menuItemId?: unknown }) => String(i?.menuItemId)))]
   if (menuItemIds.some(id => !/^[0-9a-f-]{36}$/i.test(id))) {
@@ -63,6 +74,7 @@ export async function createOrder(body: any): Promise<Result> {
   const { data: order, error: orderErr } = await supabase
     .from('orders')
     .insert({
+      ...(orderId ? { id: orderId } : {}),
       session_id: sessionId,
       order_type: orderType,
       table_number: table,
@@ -80,6 +92,9 @@ export async function createOrder(body: any): Promise<Result> {
     .single()
 
   if (orderErr || !order) {
+    // Two tries arriving together: the other one made it
+    const other = await already()
+    if (other) return other
     return { status: 500, body: { error: 'Failed to create order' } }
   }
 
