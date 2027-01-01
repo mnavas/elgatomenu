@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import QRCode from 'qrcode'
 import { showToast } from '@/components/ui/Toast'
 import { copyText } from '@/lib/browser'
+import { APP_DOWNLOAD_URL } from '@/lib/apps'
 import CatMark from '@/components/ui/CatMark'
 import Icon from '@/components/ui/Icon'
 
@@ -132,6 +133,7 @@ export default function ShareMenu({ restaurantName, appUrl }: Props) {
 
       <div className="rounded-2xl bg-white/70 p-4 text-xs text-zinc-500 space-y-1 ring-1 ring-zinc-200/70 print:hidden">
         <p className="font-semibold text-zinc-700">Consejos</p>
+        <p>• Tus clientes no necesitan una app. Los que vuelven pueden <a href={APP_DOWNLOAD_URL} className="font-semibold text-brand-600 underline">descargar la app para Android</a> y escanear este mismo código: tu restaurante queda guardado. También la encuentran al final de tu carta.</p>
         <p>• Plastifica los códigos para que duren.</p>
         <p>• Si el código deja de funcionar, la dirección IP del computador pudo haber cambiado: pide a tu router o proveedor una IP fija.</p>
       </div>

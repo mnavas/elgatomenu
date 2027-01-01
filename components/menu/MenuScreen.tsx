@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import type { Restaurant, Category, ChosenOption, MenuItem, CartItem } from '@/lib/types'
+import { APP_DOWNLOAD_URL } from '@/lib/apps'
 import MenuCategory from './MenuCategory'
 import CartBar from './CartBar'
 import ItemSheet from './ItemSheet'
@@ -189,6 +190,10 @@ export default function MenuScreen({ restaurant, categories, menuItems }: Props)
                 onRemove={removeItem}
               />
             )}
+            <p className="pt-2 text-center text-sm text-zinc-500">
+              ¿Vienes seguido?{' '}
+              <a href={APP_DOWNLOAD_URL} className="inline-block py-2 font-semibold text-brand-600 underline">Descarga la app para Android</a>
+            </p>
           </>
         )}
       </div>

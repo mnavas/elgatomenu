@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **The Android app can be downloaded from the menu** (a line at the end) and from the dashboard's QR page.
 - **Phone app: an order can't be placed twice.** If the Wi-Fi fails just as an order is sent, sending it
   again returns the same order instead of cooking everything twice.
 
