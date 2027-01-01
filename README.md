@@ -119,6 +119,9 @@ pay and follow the order from there, and can add several restaurants. The app ta
 this server, through the customer API described in [docs/app-api.md](docs/app-api.md); it
 needs ElGatoMenu 0.3.0 or later (0.4.0 for options and notes).
 
+**[Download the Android app](https://github.com/mnavas/elgatomenu/releases/latest/download/elgatomenu.apk)**
+(`elgatomenu.apk`, in Spanish). Run `./elgatomenu update` on the server first.
+
 <p>
 <img src="docs/screenshots/app-restaurants.png" width="200" alt="Phone app: saved restaurants">
 <img src="docs/screenshots/app-menu.png" width="200" alt="Phone app: menu">
