@@ -756,6 +756,7 @@ def _apply_migrations():
 
 
 def cmd_update():
+    _check_installed()
     print(f"\n{bold('ElGatoMenu — Update')}\n")
 
     step(1, "Saving a backup and pulling the latest version…")
