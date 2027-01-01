@@ -31,7 +31,12 @@ export default function ShareMenu({ restaurantName, appUrl }: Props) {
   const [qrDataUrl, setQrDataUrl] = useState('')
   const [tables, setTables] = useState('')
   const [sheet, setSheet] = useState<{ table: string; src: string }[] | null>(null)
+  const [appQr, setAppQr] = useState('')
   const url = menuUrl(appUrl, table)
+
+  useEffect(() => {
+    QRCode.toDataURL(APP_DOWNLOAD_URL, { width: 264, margin: 2, color: { dark: '#1f1813', light: '#ffffff' } }).then(setAppQr).catch(() => {})
+  }, [])
 
   useEffect(() => {
     QRCode.toDataURL(url, { width: 480, margin: 2, color: { dark: '#1f1813', light: '#ffffff' } })
@@ -131,9 +136,18 @@ export default function ShareMenu({ restaurantName, appUrl }: Props) {
         </button>
       </div>
 
+      <section className="card-soft flex flex-wrap items-center gap-5 p-5 print:hidden">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {appQr && <img src={appQr} alt="QR para descargar la app" className="h-32 w-32 rounded-xl ring-1 ring-zinc-200" />}
+        <div className="min-w-60 flex-1">
+          <h2 className="font-display text-xl font-semibold text-zinc-900">App para tus clientes</h2>
+          <p className="mt-1 text-sm text-zinc-600">Es opcional. Quienes vuelven la instalan, escanean el código de tu carta una vez y tu restaurante queda guardado. Gratis y para Android; no está en Google Play. También la encuentran al final de tu carta.</p>
+          <a href={APP_DOWNLOAD_URL} className="mt-3 inline-flex h-11 items-center rounded-xl bg-white px-4 text-sm font-semibold text-zinc-700 ring-1 ring-zinc-300 transition hover:bg-zinc-50">Descargar la app</a>
+        </div>
+      </section>
+
       <div className="rounded-2xl bg-white/70 p-4 text-xs text-zinc-500 space-y-1 ring-1 ring-zinc-200/70 print:hidden">
         <p className="font-semibold text-zinc-700">Consejos</p>
-        <p>• Tus clientes no necesitan una app. Los que vuelven pueden <a href={APP_DOWNLOAD_URL} className="font-semibold text-brand-600 underline">descargar la app para Android</a> y escanear este mismo código: tu restaurante queda guardado. También la encuentran al final de tu carta.</p>
         <p>• Plastifica los códigos para que duren.</p>
         <p>• Si el código deja de funcionar, la dirección IP del computador pudo haber cambiado: pide a tu router o proveedor una IP fija.</p>
       </div>
